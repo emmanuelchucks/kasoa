@@ -69,7 +69,21 @@ export default composeConfig(
 );
 ```
 
-- `*.native.test.*` and `*.native.spec.*` files are Jest tests; other test files are Vitest tests, which may mock modules with `vi.mock`, by name or by `import()`, because Node can't load native modules.
+- Tests run on Vitest and may mock native modules with `vi.mock`, by name or by `import()`, because Node can't load native modules.
+- For component tests against real React Native JS (`vitest-native`), install `vitest-native` and export `createReactNativeTestProject()` from a standalone project config referenced in `test.projects` (a separate file avoids Vite+'s `@testing-library/jest-dom` auto-inlining, which triggers `INLINE_BREAKS_OWNERSHIP`):
+
+```ts
+// vitest.native.config.mts
+import { createReactNativeTestProject } from "@kasoa/vite-plus-config/react-native";
+
+export default createReactNativeTestProject({
+  reactCompiler: true,
+  jestCompat: true,
+  test: { include: ["**/*.test.tsx"] },
+});
+```
+
+- `createReactCompilerPlugin()` is also exported from `@kasoa/vite-plus-config/react-native` for Vitest suites that compile React source without `vitest-native` (loads `@babel/core` and `babel-plugin-react-compiler` lazily from `cwd`).
 - The runtime rules follow Hermes, so APIs it lacks (`toSorted()`, `Temporal`, some `Intl` formatters) are errors.
 - Mapping data inside a `ScrollView` is an error unless the data is a module-level constant. To allow constants imported from your own modules, name them: `"kasoa/no-mapped-scrollview": ["error", { constantModules: ["/contracts$"] }]`.
 

@@ -6,8 +6,6 @@ import {
   CONFIG_FILES,
   DEFAULT_IGNORE_PATTERNS,
   REACT_NATIVE_IGNORE_PATTERNS,
-  REACT_NATIVE_JEST_SETUP_FILES,
-  REACT_NATIVE_JEST_TEST_FILES,
   RUNTIME_OVERRIDE_EXCLUDE_FILES,
   TEST_FILES,
   VITEST_SETUP_FILES,
@@ -26,7 +24,6 @@ import {
   nodeLint,
   nodeTestLint,
   playwrightTestLint,
-  reactNativeJestTestLint,
   reactNativeRuntimeLint,
   reactNativeTestLint,
 } from "./profiles.ts";
@@ -169,22 +166,7 @@ export const reactNativeTestLintConfig: LintConfig = {
   overrides: [
     {
       files: [...TEST_FILES, ...VITEST_SETUP_FILES],
-      excludeFiles: [...REACT_NATIVE_JEST_TEST_FILES, ...REACT_NATIVE_JEST_SETUP_FILES],
       ...reactNativeTestLint,
-    },
-    {
-      files: [...REACT_NATIVE_JEST_TEST_FILES],
-      excludeFiles: [...VITEST_SETUP_FILES, ...REACT_NATIVE_JEST_SETUP_FILES],
-      ...reactNativeJestTestLint,
-    },
-    {
-      files: [...REACT_NATIVE_JEST_SETUP_FILES],
-      excludeFiles: [...VITEST_SETUP_FILES, ...REACT_NATIVE_JEST_TEST_FILES],
-      ...reactNativeJestTestLint,
-      rules: {
-        ...reactNativeJestTestLint.rules,
-        "jest/no-restricted-jest-methods": "off",
-      },
     },
   ],
 };

@@ -12,6 +12,7 @@ interface LintResult {
 const workspaceRoot = resolve(import.meta.dirname, "../../..");
 const packageEntry = resolve(import.meta.dirname, "index.ts");
 const cloudflarePackageEntry = resolve(import.meta.dirname, "cloudflare-workers/index.ts");
+const reactNativePackageEntry = resolve(import.meta.dirname, "react-native/index.ts");
 const vpPath = resolve(workspaceRoot, "node_modules/.bin/vp");
 let fixturePath = "";
 
@@ -257,16 +258,12 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
         'import { vi } from "vite-plus/test";\n\nvi.mock(import("./dependency.ts"));\n',
       ),
       writeFixtureFile(
-        "module-replacement.native.test.ts",
-        'import { jest } from "@jest/globals";\n\njest.mock("./dependency.ts");\n',
-      ),
-      writeFixtureFile(
         "vitest.setup.ts",
         'import { vi } from "vite-plus/test";\n\nvi.mock(import("./dependency.ts"));\n',
       ),
       writeFixtureFile(
-        "testing/react-native/jest.setup.ts",
-        'import { jest } from "@jest/globals";\n\njest.mock("maintained-native-package");\nbeforeEach(() => undefined);\n',
+        "rn-vitest-native.test.ts",
+        'import { Platform } from "react-native";\nimport { expect, test } from "vite-plus/test";\n\ntest("runs with vitest-native", () => {\n  expect(Platform.OS).toBe("ios");\n});\n',
       ),
       writeFixtureFile(
         "kasoa-universal.ts",
@@ -430,7 +427,7 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
     expect(result.output).toContain("[Error/vitest(no-restricted-vi-methods)]");
   });
 
-  it("lets React Native Vitest tests mock modules and keeps Jest tests apart", async () => {
+  it("lets React Native Vitest tests and setup files mock modules", async () => {
     await useFragments([
       "baseToolingConfig",
       "reactCoreConfig",
@@ -439,24 +436,7 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
     ]);
 
     expect(lint("module-replacement.test.ts")).toStrictEqual({ output: "", status: 0 });
-
-    const nativeResult = lint("module-replacement.native.test.ts");
-
-    expect(nativeResult.status).toBe(1);
-    expect(
-      nativeResult.output.match(/\[Error\/jest\(no-restricted-jest-methods\)\]/gu),
-    ).toHaveLength(1);
-    expect(nativeResult.output).not.toContain("[Error/vitest(");
-    expect(nativeResult.output).not.toContain("prefer-importing-jest-globals");
     expect(lint("vitest.setup.ts")).toStrictEqual({ output: "", status: 0 });
-
-    const nativeSetupResult = lint("testing/react-native/jest.setup.ts");
-
-    expect(nativeSetupResult.status).toBe(1);
-    expect(nativeSetupResult.output).toContain("[Error/jest(prefer-importing-jest-globals)]");
-    expect(nativeSetupResult.output).not.toContain("no-restricted-jest-methods");
-    expect(nativeSetupResult.output).not.toContain("[Error/vitest(");
-
     expect(lint("test/setup.ts")).toStrictEqual({ output: "", status: 0 });
   });
 
@@ -485,18 +465,30 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
     expect(serverResult.output).toContain("[Error/vitest(no-restricted-vi-methods)]");
   });
 
-  it("supports the exported native Jest profile in workspace overrides", async () => {
-    await useFragments(
-      ["baseToolingConfig"],
-      "{ lint: { overrides: [{ files: [...REACT_NATIVE_JEST_TEST_FILES], ...reactNativeJestTestLint }] } }",
-      ["REACT_NATIVE_JEST_TEST_FILES", "reactNativeJestTestLint"],
+  it("executes a standalone vitest-native project via createReactNativeTestProject", async () => {
+    await writeFixtureFile(
+      "vitest.native.config.mts",
+      [
+        `import { createReactNativeTestProject } from ${JSON.stringify(reactNativePackageEntry)};`,
+        'export default createReactNativeTestProject({ reactNative: { engine: "mock" }, test: { include: ["rn-vitest-native.test.ts"] } });',
+        "",
+      ].join("\n"),
+    );
+    await writeFixtureFile(
+      "vite.config.ts",
+      [
+        `import { baseToolingConfig, composeConfig, reactCoreConfig, reactNativeRuntimeConfig, reactNativeTestLintConfig } from ${JSON.stringify(packageEntry)};`,
+        'export default composeConfig(baseToolingConfig, reactCoreConfig, reactNativeRuntimeConfig, reactNativeTestLintConfig, { test: { projects: ["./vitest.native.config.mts"] } });',
+        "",
+      ].join("\n"),
     );
 
-    const result = lint("module-replacement.native.test.ts");
-
-    expect(result.status).toBe(1);
-    expect(result.output).toContain("[Error/jest(no-restricted-jest-methods)]");
-    expect(result.output).not.toContain("[Error/vitest(");
+    try {
+      const result = runVp("test", "rn-vitest-native.test.ts", "--run");
+      expect(result.status).toBe(0);
+    } finally {
+      await rm(resolve(fixturePath, "vitest.native.config.mts"), { force: true });
+    }
   });
 
   it("provides complete React profiles for workspace overrides", async () => {

@@ -68,8 +68,6 @@ try {
   CODE_FILES,
   COMMONJS_FILES,
   CONFIG_FILES,
-  REACT_NATIVE_JEST_SETUP_FILES,
-  REACT_NATIVE_JEST_TEST_FILES,
   RUNTIME_OVERRIDE_EXCLUDE_FILES,
   TEST_FILES,
   VITEST_SETUP_FILES,
@@ -97,7 +95,6 @@ try {
   reactDomConfig,
   reactDomLint,
   reactNativeGeneratedConfig,
-  reactNativeJestTestLint,
   reactNativeLint,
   reactNativeRuntimeConfig,
   reactNativeRuntimeLint,
@@ -108,8 +105,8 @@ try {
 } from "@kasoa/vite-plus-config";
 
 const fragments = [baseToolingConfig, browserRuntimeConfig, browserTestLintConfig, cloudflareWorkerGeneratedConfig, cloudflareWorkerRuntimeConfig, cloudflareWorkerTestLintConfig, libraryPackConfig, nodeRuntimeConfig, nodeTestLintConfig, playwrightTestLintConfig, reactCoreConfig, reactDomConfig, reactNativeGeneratedConfig, reactNativeRuntimeConfig, reactNativeTestLintConfig, workspaceRunConfig];
-const profiles = [browserLint, browserTestLint, cloudflareWorkerLint, cloudflareWorkerTestLint, nodeLint, nodeTestLint, playwrightTestLint, reactCoreLint, reactDomLint, reactNativeJestTestLint, reactNativeLint, reactNativeRuntimeLint, reactNativeTestLint, reactWebLint];
-const patterns = [CODE_FILES, COMMONJS_FILES, CONFIG_FILES, REACT_NATIVE_JEST_SETUP_FILES, REACT_NATIVE_JEST_TEST_FILES, RUNTIME_OVERRIDE_EXCLUDE_FILES, TEST_FILES, VITEST_SETUP_FILES];
+const profiles = [browserLint, browserTestLint, cloudflareWorkerLint, cloudflareWorkerTestLint, nodeLint, nodeTestLint, playwrightTestLint, reactCoreLint, reactDomLint, reactNativeLint, reactNativeRuntimeLint, reactNativeTestLint, reactWebLint];
+const patterns = [CODE_FILES, COMMONJS_FILES, CONFIG_FILES, RUNTIME_OVERRIDE_EXCLUDE_FILES, TEST_FILES, VITEST_SETUP_FILES];
 const config = composeConfig(baseToolingConfig, nodeRuntimeConfig, nodeTestLintConfig);
 if (config.lint?.env?.node !== true) throw new Error("Node fragment did not compose");
 if (fragments.some((fragment) => typeof fragment !== "object")) throw new Error("Invalid config fragment");
@@ -129,9 +126,7 @@ import {
   nodeRuntimeConfig,
   nodeTestLint,
   nodeTestLintConfig,
-  REACT_NATIVE_JEST_SETUP_FILES,
-  REACT_NATIVE_JEST_TEST_FILES,
-  reactNativeJestTestLint,
+  reactNativeTestLint,
   VITEST_SETUP_FILES,
 } from "@kasoa/vite-plus-config";
 
@@ -147,10 +142,7 @@ const nativeTestCustomization = {
   lint: {
     overrides: [
       { files: [...VITEST_SETUP_FILES], ...nodeTestLint },
-      {
-        files: [...REACT_NATIVE_JEST_TEST_FILES, ...REACT_NATIVE_JEST_SETUP_FILES],
-        ...reactNativeJestTestLint,
-      },
+      { files: ["apps/mobile/**/*.test.{ts,tsx}"], ...reactNativeTestLint },
     ],
   },
 } satisfies ConfigFragment;
@@ -277,6 +269,51 @@ export default composeConfig(baseToolingConfig, cloudflareWorkerRuntimeConfig, c
 `,
   );
   await run(process.execPath, [resolvePath(fixturePath, "cloudflare-consumer.mjs")], fixturePath);
+  await typeCheck(fixturePath);
+
+  await linkDependency(fixturePath, "vitest-native");
+  await writeFile(
+    resolvePath(fixturePath, "react-native-consumer.mjs"),
+    `import {
+  createReactCompilerPlugin,
+  createReactNativeTestProject,
+} from "@kasoa/vite-plus-config/react-native";
+
+const plugin = createReactCompilerPlugin();
+if (plugin.name !== "kasoa:react-compiler") throw new Error("Invalid React Compiler plugin");
+const project = createReactNativeTestProject({
+  reactCompiler: true,
+  jestCompat: true,
+  reactNative: { engine: "mock" },
+});
+if (project.test?.name !== "native") throw new Error("React Native test project missing name");
+if (!Array.isArray(project.plugins) || project.plugins.length !== 2) {
+  throw new Error("React Native test project missing plugins");
+}
+`,
+  );
+  await writeFile(
+    resolvePath(fixturePath, "react-native.config.mts"),
+    `import type {
+  ReactCompilerPluginOptions,
+  ReactNativeTestProjectOptions,
+} from "@kasoa/vite-plus-config/react-native";
+import {
+  createReactCompilerPlugin,
+  createReactNativeTestProject,
+} from "@kasoa/vite-plus-config/react-native";
+
+const compilerOptions = { target: "19" } satisfies ReactCompilerPluginOptions;
+const projectOptions = {
+  reactCompiler: compilerOptions,
+  jestCompat: true,
+  reactNative: { engine: "mock" },
+} satisfies ReactNativeTestProjectOptions;
+export const plugin = createReactCompilerPlugin(compilerOptions);
+export default createReactNativeTestProject(projectOptions);
+`,
+  );
+  await run(process.execPath, [resolvePath(fixturePath, "react-native-consumer.mjs")], fixturePath);
   await typeCheck(fixturePath);
 
   // Oxlint loads Kasoa's own rules from the file the published package resolves.

@@ -44,6 +44,10 @@
     "./oxlint-plugin": {
       "types": "./dist/src/lint/plugin/index.d.mts",
       "import": "./dist/src/lint/plugin/index.mjs"
+    },
+    "./react-native": {
+      "types": "./dist/src/react-native/index.d.mts",
+      "import": "./dist/src/react-native/index.mjs"
     }
   },
   "publishConfig": {
@@ -62,19 +66,24 @@
     "@cloudflare/vitest-plugin": "1.9.2",
     "@types/node": "24.19.2",
     "typescript": "^7.0.2",
-    "vite-plus": "^1.4.0"
+    "vite-plus": "^1.4.0",
+    "vitest-native": "0.15.1"
   },
   "peerDependencies": {
     "@babel/core": "^7.24.0",
     "@cloudflare/vitest-plugin": "^1.5.0",
     "typescript": ">=7 <8",
-    "vite-plus": ">=1.4.0 <2"
+    "vite-plus": ">=1.4.0 <2",
+    "vitest-native": ">=0.15.0 <1"
   },
   "peerDependenciesMeta": {
     "@babel/core": {
       "optional": true
     },
     "@cloudflare/vitest-plugin": {
+      "optional": true
+    },
+    "vitest-native": {
       "optional": true
     }
   },
