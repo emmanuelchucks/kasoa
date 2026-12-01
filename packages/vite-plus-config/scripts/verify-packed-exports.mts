@@ -90,6 +90,8 @@ try {
   nodeRuntimeConfig,
   nodeTestLint,
   nodeTestLintConfig,
+  playwrightTestLint,
+  playwrightTestLintConfig,
   reactCoreConfig,
   reactCoreLint,
   reactDomConfig,
@@ -105,8 +107,8 @@ try {
   workspaceRunConfig,
 } from "@kasoa/vite-plus-config";
 
-const fragments = [baseToolingConfig, browserRuntimeConfig, browserTestLintConfig, cloudflareWorkerGeneratedConfig, cloudflareWorkerRuntimeConfig, cloudflareWorkerTestLintConfig, libraryPackConfig, nodeRuntimeConfig, nodeTestLintConfig, reactCoreConfig, reactDomConfig, reactNativeGeneratedConfig, reactNativeRuntimeConfig, reactNativeTestLintConfig, workspaceRunConfig];
-const profiles = [browserLint, browserTestLint, cloudflareWorkerLint, cloudflareWorkerTestLint, nodeLint, nodeTestLint, reactCoreLint, reactDomLint, reactNativeJestTestLint, reactNativeLint, reactNativeRuntimeLint, reactNativeTestLint, reactWebLint];
+const fragments = [baseToolingConfig, browserRuntimeConfig, browserTestLintConfig, cloudflareWorkerGeneratedConfig, cloudflareWorkerRuntimeConfig, cloudflareWorkerTestLintConfig, libraryPackConfig, nodeRuntimeConfig, nodeTestLintConfig, playwrightTestLintConfig, reactCoreConfig, reactDomConfig, reactNativeGeneratedConfig, reactNativeRuntimeConfig, reactNativeTestLintConfig, workspaceRunConfig];
+const profiles = [browserLint, browserTestLint, cloudflareWorkerLint, cloudflareWorkerTestLint, nodeLint, nodeTestLint, playwrightTestLint, reactCoreLint, reactDomLint, reactNativeJestTestLint, reactNativeLint, reactNativeRuntimeLint, reactNativeTestLint, reactWebLint];
 const patterns = [CODE_FILES, COMMONJS_FILES, CONFIG_FILES, REACT_NATIVE_JEST_SETUP_FILES, REACT_NATIVE_JEST_TEST_FILES, RUNTIME_OVERRIDE_EXCLUDE_FILES, TEST_FILES, VITEST_SETUP_FILES];
 const config = composeConfig(baseToolingConfig, nodeRuntimeConfig, nodeTestLintConfig);
 if (config.lint?.env?.node !== true) throw new Error("Node fragment did not compose");
@@ -162,6 +164,83 @@ export default composeConfig(baseToolingConfig, nodeRuntimeConfig, nodeTestLintC
   await run(process.execPath, [resolvePath(fixturePath, "root-consumer.mjs")], fixturePath);
   await typeCheck(fixturePath);
 
+  // Verify ./oxlint-plugin (including keyName) and ./guards without @babel/core installed.
+  await writeFile(
+    resolvePath(fixturePath, "guards-consumer.mjs"),
+    `import kasoaPlugin, { keyName } from "@kasoa/vite-plus-config/oxlint-plugin";
+import {
+  appliesToScope,
+  checkDisables,
+  checkDocReferences,
+  checkReactCompiler,
+  checkRepoDocs,
+  collectReactCompilerSkips,
+  createReactCompilerLogger,
+  escapeGlob,
+  findDisablesInSource,
+  markdownAnchors,
+  mergeOverridesPerFile,
+  mergeRestrictedImports,
+  mergeRestrictedNames,
+  slugifyHeading,
+} from "@kasoa/vite-plus-config/guards";
+
+if (kasoaPlugin.meta?.name !== "kasoa") throw new Error("Invalid oxlint plugin default export");
+if (typeof keyName !== "function") throw new Error("keyName not exported");
+if (keyName({ type: "Identifier", name: "catch" }, false) !== "catch") {
+  throw new Error("keyName returned unexpected value");
+}
+if (!appliesToScope({ files: ["src/**"] }, "src/index.ts")) throw new Error("appliesToScope failed");
+if (escapeGlob("app/(tabs)/[id].tsx") !== "app/[(]tabs[)]/[[]id[]].tsx") throw new Error("escapeGlob failed");
+if (slugifyHeading("Hello World") !== "hello-world") throw new Error("slugifyHeading failed");
+if (!markdownAnchors("# Hello").has("hello")) throw new Error("markdownAnchors failed");
+if (!checkDocReferences(new Map([["README.md", "# Hi\\n"]])).ok) throw new Error("checkDocReferences failed");
+if (findDisablesInSource("a.ts", "export const x = 1;").length !== 0) throw new Error("findDisablesInSource failed");
+if (typeof checkDisables !== "function" || typeof checkRepoDocs !== "function") throw new Error("Missing guard helpers");
+if (typeof mergeOverridesPerFile !== "function" || typeof mergeRestrictedImports !== "function" || typeof mergeRestrictedNames !== "function") {
+  throw new Error("Missing scope helpers");
+}
+if (typeof createReactCompilerLogger !== "function" || typeof collectReactCompilerSkips !== "function" || typeof checkReactCompiler !== "function") {
+  throw new Error("Missing React Compiler guard helpers");
+}
+`,
+  );
+  await writeFile(
+    resolvePath(fixturePath, "guards.config.mts"),
+    `import type {
+  CheckDisablesOptions,
+  CheckDocReferencesOptions,
+  CheckReactCompilerOptions,
+  NameBan,
+  ReactCompilerLogEvent,
+  ScopedImportBan,
+} from "@kasoa/vite-plus-config/guards";
+import {
+  checkDocReferences,
+  collectReactCompilerSkips,
+  createReactCompilerLogger,
+  mergeRestrictedImports,
+  mergeRestrictedNames,
+} from "@kasoa/vite-plus-config/guards";
+import { keyName } from "@kasoa/vite-plus-config/oxlint-plugin";
+
+const disableOptions: CheckDisablesOptions = { root: ".", files: ["src/**"], allow: [] };
+const docOptions: CheckDocReferencesOptions = { scanCodeForDocs: true };
+const compilerOptions: CheckReactCompilerOptions = { root: ".", files: ["src/**/*.tsx"] };
+const ban: NameBan = { key: "refetchInterval", message: "No polling." };
+const importBan: ScopedImportBan = { files: ["src/**"], paths: [{ name: "fs", message: "Use node:fs." }] };
+const events: ReactCompilerLogEvent[] = [];
+const logger = createReactCompilerLogger(events);
+const skips = collectReactCompilerSkips("", events);
+const docs = checkDocReferences(new Map(), docOptions);
+const importOverrides = mergeRestrictedImports([importBan], ["src/a.ts"]);
+const nameOverrides = mergeRestrictedNames([{ files: ["src/**"], bans: [ban] }], ["src/a.ts"]);
+export { compilerOptions, disableOptions, docs, importOverrides, keyName, logger, nameOverrides, skips };
+`,
+  );
+  await run(process.execPath, [resolvePath(fixturePath, "guards-consumer.mjs")], fixturePath);
+  await typeCheck(fixturePath);
+
   await Promise.all([
     linkDependency(fixturePath, "@cloudflare/vitest-plugin"),
     linkDependency(fixturePath, "wrangler"),
@@ -209,15 +288,22 @@ export default composeConfig(baseToolingConfig, { lint: { options: { typeAware: 
 `,
   );
   await writeFile(resolvePath(fixturePath, "package.json"), '{"private":true,"type":"module"}\n');
-  await writeFile(resolvePath(fixturePath, "shadowed.mjs"), "export const Symbol = 1;\n");
+  await writeFile(
+    resolvePath(fixturePath, "shadowed.mjs"),
+    "export const Symbol = 1;\nPromise.resolve().catch(() => {});\n",
+  );
   const lint = spawnSync(
     resolvePath(packageNodeModules, ".bin/vp"),
     ["lint", "--format", "unix", "shadowed.mjs"],
     { cwd: fixturePath, encoding: "utf8" },
   );
 
-  if (!`${lint.stdout}${lint.stderr}`.includes("[Error/kasoa(no-shadowed-globals)]")) {
-    throw new Error(`The packed lint plugin did not run:\n${lint.stdout}${lint.stderr}`);
+  const lintOutput = `${lint.stdout}${lint.stderr}`;
+  if (
+    !lintOutput.includes("[Error/kasoa(no-shadowed-globals)]") ||
+    !lintOutput.includes("[Error/kasoa(empty-catch-reason)]")
+  ) {
+    throw new Error(`The packed lint plugin did not run expected rules:\n${lintOutput}`);
   }
 } finally {
   await rm(fixturePath, { force: true, recursive: true });

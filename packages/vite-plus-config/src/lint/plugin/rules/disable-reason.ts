@@ -1,4 +1,4 @@
-import type { ESTree } from "vite-plus/lint/plugins";
+import type { ESTree, Rule } from "vite-plus/lint/plugins";
 import { defineRule } from "vite-plus/lint/plugins";
 
 // oxlint has no `require-description` of its own, and the community plugin reads only `eslint-`
@@ -6,8 +6,14 @@ import { defineRule } from "vite-plus/lint/plugins";
 const directive =
   /^\s*(?:oxlint|eslint)-(?<kind>disable-next-line|disable-line|disable|enable)(?<rest>(?:\s.*)?)$/su;
 
+export interface ParsedDirective {
+  readonly kind: string;
+  readonly rules: string[];
+  readonly reason: string;
+}
+
 /** A directive's kind, the rules it names (none means every rule), and the reason after ` -- `. */
-export const parseDirective = (comment: string) => {
+export const parseDirective = (comment: string): ParsedDirective | undefined => {
   const { kind, rest = "" } = directive.exec(comment)?.groups ?? {};
   const [names = "", ...after] = rest.split(" -- ");
   const rules = names
@@ -27,7 +33,7 @@ const enable = (open: Open, rules: string[]) => {
   }
 };
 
-export const disableReason = defineRule({
+export const disableReason: Rule = defineRule({
   meta: {
     messages: {
       reason: "Say why after ` -- `, in at least 10 characters.",

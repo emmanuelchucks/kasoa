@@ -14,11 +14,12 @@ export default composeConfig(
   {
     pack: {
       deps: {
-        neverBundle: ["vite-plus", "@cloudflare/vitest-plugin", "wrangler"],
+        neverBundle: ["vite-plus", "@cloudflare/vitest-plugin", "wrangler", "@babel/core"],
       },
       entry: {
         "src/index": "./src/index.ts",
         "src/cloudflare-workers/index": "./src/cloudflare-workers/index.ts",
+        "src/guards/index": "./src/guards/index.ts",
         "src/lint/plugin/index": "./src/lint/plugin/index.ts",
       },
     },

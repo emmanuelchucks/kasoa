@@ -25,11 +25,13 @@ import {
   nodeEnvironment,
   nodeLint,
   nodeTestLint,
+  playwrightTestLint,
   reactNativeJestTestLint,
   reactNativeRuntimeLint,
   reactNativeTestLint,
 } from "./profiles.ts";
 import { browserRules } from "./rules/browser.ts";
+import { cloudflareWorkerRules } from "./rules/cloudflare-worker.ts";
 import { nodeRules } from "./rules/node.ts";
 import { reactCoreRules } from "./rules/react-core.ts";
 import { reactDomRules } from "./rules/react-dom.ts";
@@ -116,6 +118,7 @@ export const reactNativeRuntimeLintConfig: LintConfig = {
 export const cloudflareWorkerRuntimeLintConfig: LintConfig = {
   env: cloudflareWorkerEnvironment,
   globals: cloudflareWorkerLint.globals,
+  extends: [{ rules: cloudflareWorkerRules }],
 };
 
 export const reactNativeGeneratedLintConfig: LintConfig = {
@@ -149,6 +152,15 @@ export const cloudflareWorkerTestLintConfig: LintConfig = {
     {
       files: [...TEST_FILES],
       ...cloudflareWorkerTestLint,
+    },
+  ],
+};
+
+export const playwrightTestLintConfig: LintConfig = {
+  overrides: [
+    {
+      files: [...TEST_FILES],
+      ...playwrightTestLint,
     },
   ],
 };

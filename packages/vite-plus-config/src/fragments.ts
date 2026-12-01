@@ -21,6 +21,7 @@ import {
   cloudflareWorkerTestLintConfig as cloudflareWorkerTestLintSettings,
   nodeRuntimeLintConfig,
   nodeTestLintConfig as nodeTestLintSettings,
+  playwrightTestLintConfig as playwrightTestLintSettings,
   reactCoreLintConfig,
   reactDomLintConfig,
   reactNativeGeneratedLintConfig,
@@ -84,6 +85,10 @@ export const browserTestLintConfig: ConfigFragment = {
 
 export const cloudflareWorkerTestLintConfig: ConfigFragment = {
   lint: cloudflareWorkerTestLintSettings,
+};
+
+export const playwrightTestLintConfig: ConfigFragment = {
+  lint: playwrightTestLintSettings,
 };
 
 export const reactNativeTestLintConfig: ConfigFragment = {

@@ -3,6 +3,7 @@ import type { LintRules } from "../types.ts";
 export const vitestRules: LintRules = {
   // Vitest names a mocked module with `import()`, and tests load modules after mocking them.
   "kasoa/no-dynamic-import": "off",
+  "kasoa/test-timeout": "error",
   "max-nested-callbacks": [
     "error",
     {

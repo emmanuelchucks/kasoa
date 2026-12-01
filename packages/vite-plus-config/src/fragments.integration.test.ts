@@ -293,6 +293,47 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
         "test/setup.ts",
         'import { vi } from "vite-plus/test";\n\nvi.mock(import("../dependency.ts"));\n',
       ),
+      writeFixtureFile(
+        "sequential-await.ts",
+        "export async function runInOrder(items: readonly number[]): Promise<number[]> {\n  const out: number[] = [];\n  for (const item of items) {\n    out.push(await Promise.resolve(item));\n  }\n  return out;\n}\n",
+      ),
+      writeFixtureFile(
+        "post-message.ts",
+        'export function send(port: { postMessage: (value: string) => void }): void {\n  port.postMessage("ready");\n}\n',
+      ),
+      writeFixtureFile(
+        "vitest-import.ts",
+        'import { vi } from "vitest";\n\nexport const spy = vi;\n',
+      ),
+      writeFixtureFile(
+        "vitest-subpath.test.ts",
+        'import type { Task } from "vitest/node";\n\nexport type Entry = Task;\n',
+      ),
+      writeFixtureFile(
+        "playwright.spec.ts",
+        "export function journey(): [string, string] {\n  return [process.cwd(), document.title];\n}\n",
+      ),
+      writeFixtureFile(
+        "empty-catch.ts",
+        "export function fire(): Promise<void> {\n  return Promise.resolve().catch(() => {});\n}\n",
+      ),
+      writeFixtureFile(
+        "compiled-render.tsx",
+        "function useValue(): number {\n  return 1;\n}\n\nexport const form = {\n  render: (): JSX.Element => <div>{useValue()}</div>,\n};\n",
+      ),
+      writeFixtureFile(
+        "short-timeout.test.ts",
+        'import { expect, test } from "vite-plus/test";\n\ntest("too short", () => {\n  expect(1).toBe(1);\n}, 1000);\n',
+      ),
+      writeFixtureFile(
+        "unnamed-control.tsx",
+        'import { Pressable } from "react-native";\n\nexport function IconButton(): JSX.Element {\n  return <Pressable />;\n}\n',
+      ),
+      writeFixtureFile(
+        "whole-env.ts",
+        "declare class DurableObject<E = unknown> {\n  env: E;\n}\ninterface Env {\n  KV: string;\n}\nexport class Room extends DurableObject<Env> {\n  read(): string {\n    return this.env.KV;\n  }\n}\n",
+      ),
+      writeFixtureFile("restricted-name.ts", "export const query = { refetchInterval: 1000 };\n"),
     ]);
   });
 
@@ -488,21 +529,61 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
   it("applies Kasoa's own rules where each profile calls for them", async () => {
     await useFragments(["baseToolingConfig", "reactCoreConfig"]);
 
-    const universalResult = lint("kasoa-universal.ts");
+    const universalResult = lint("kasoa-universal.ts", "empty-catch.ts");
 
     expect(universalResult.output).toContain("[Error/kasoa(disable-reason)]");
+    expect(universalResult.output).toContain("[Error/kasoa(empty-catch-reason)]");
     expect(universalResult.output).toContain("[Error/kasoa(no-shadowed-globals)]");
     expect(lint("effect-component.tsx").output).toContain("[Error/kasoa(effects-in-hooks)]");
+    expect(lint("compiled-render.tsx").output).toContain("[Error/kasoa(compiled-render)]");
     expect(lint("native-list.tsx", "dynamic-import.ts").output).not.toContain("[Error/kasoa(");
 
     await useFragments(["baseToolingConfig", "reactCoreConfig", "reactNativeRuntimeConfig"]);
 
     expect(lint("native-list.tsx").output).toContain("[Error/kasoa(legend-list-only)]");
     expect(lint("dynamic-import.ts").output).toContain("[Error/kasoa(no-dynamic-import)]");
+    expect(lint("unnamed-control.tsx").output).toContain("[Error/kasoa(control-has-name)]");
 
     await useFragments(["baseToolingConfig", "cloudflareWorkerRuntimeConfig"]);
 
     expect(lint("dynamic-import.ts").output).not.toContain("[Error/kasoa(no-dynamic-import)]");
+    expect(lint("whole-env.ts").output).toContain("[Error/kasoa(whole-env)]");
+
+    await useFragments(["baseToolingConfig", "nodeTestLintConfig"]);
+
+    expect(lint("short-timeout.test.ts").output).toContain("[Error/kasoa(test-timeout)]");
+  });
+
+  it("allows sequential awaits and non-window postMessage while banning vitest imports", async () => {
+    await useFragments(["baseToolingConfig", "nodeRuntimeConfig", "nodeTestLintConfig"]);
+
+    expect(lint("sequential-await.ts", "post-message.ts")).toStrictEqual({ output: "", status: 0 });
+
+    const helperImport = lint("vitest-import.ts");
+    expect(helperImport.status).toBe(1);
+    expect(helperImport.output).toContain("[Error/eslint(no-restricted-imports)]");
+
+    const subpathImport = lint("vitest-subpath.test.ts");
+    expect(subpathImport.status).toBe(1);
+    expect(subpathImport.output).toContain("[Error/eslint(no-restricted-imports)]");
+  });
+
+  it("supports Playwright tests with Node and browser globals and without Vitest rules", async () => {
+    await useFragments(["baseToolingConfig", "browserRuntimeConfig", "playwrightTestLintConfig"]);
+
+    expect(lint("playwright.spec.ts")).toStrictEqual({ output: "", status: 0 });
+    expectUndefinedGlobal(lint("cloudflare.ts"), "WebSocketPair");
+  });
+
+  it("supports opt-in kasoa/restricted-names rules", async () => {
+    await useFragments(
+      ["baseToolingConfig"],
+      '{ lint: { rules: { "kasoa/restricted-names": ["error", { key: "refetchInterval", message: "No polling." }] } } }',
+    );
+
+    const result = lint("restricted-name.ts");
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("[Error/kasoa(restricted-names)]");
   });
 
   it("applies Kasoa's own rules through profiles in workspace overrides", async () => {

@@ -1,0 +1,45 @@
+export { checkDisables, findDisablesInSource } from "./disables.ts";
+export type {
+  CheckDisablesOptions,
+  DisableAllowEntry,
+  DisableFinding,
+  DisablesCheckResult,
+} from "./disables.ts";
+export { checkDocReferences, checkRepoDocs, markdownAnchors, slugifyHeading } from "./docs.ts";
+export type {
+  CheckDocReferencesOptions,
+  CheckRepoDocsOptions,
+  DocBudget,
+  DocReferencesResult,
+} from "./docs.ts";
+export {
+  checkReactCompiler,
+  collectReactCompilerSkips,
+  createReactCompilerLogger,
+} from "./react-compiler.ts";
+export type {
+  CheckReactCompilerOptions,
+  CollectReactCompilerSkipsOptions,
+  ReactCompilerCheckResult,
+  ReactCompilerFileSkip,
+  ReactCompilerLocation,
+  ReactCompilerLogEvent,
+  ReactCompilerLoggerOption,
+  ReactCompilerSkip,
+} from "./react-compiler.ts";
+export {
+  appliesToScope,
+  escapeGlob,
+  mergeOverridesPerFile,
+  mergeRestrictedImports,
+  mergeRestrictedNames,
+} from "./scope.ts";
+export type {
+  LintScope,
+  NameBan,
+  RestrictedImportPath,
+  RestrictedImportPattern,
+  ScopedImportBan,
+  ScopedNameBan,
+  ScopedNameBanOption,
+} from "./scope.ts";

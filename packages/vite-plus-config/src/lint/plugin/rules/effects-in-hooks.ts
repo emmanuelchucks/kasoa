@@ -1,4 +1,4 @@
-import type { ESTree } from "vite-plus/lint/plugins";
+import type { ESTree, Rule } from "vite-plus/lint/plugins";
 import { defineRule } from "vite-plus/lint/plugins";
 
 const effects = new Set(["useEffect", "useLayoutEffect", "useInsertionEffect"]);
@@ -22,7 +22,7 @@ const isFunction = (node: ESTree.Node) =>
 
 // An effect syncs with a system outside React, and a hook named for that system owns it, so a
 // component reads as what it renders ("You Might Not Need an Effect" on react.dev).
-export const effectsInHooks = defineRule({
+export const effectsInHooks: Rule = defineRule({
   meta: {
     messages: {
       effect:

@@ -37,6 +37,10 @@
       "types": "./dist/src/cloudflare-workers/index.d.mts",
       "import": "./dist/src/cloudflare-workers/index.mjs"
     },
+    "./guards": {
+      "types": "./dist/src/guards/index.d.mts",
+      "import": "./dist/src/guards/index.mjs"
+    },
     "./oxlint-plugin": {
       "types": "./dist/src/lint/plugin/index.d.mts",
       "import": "./dist/src/lint/plugin/index.mjs"
@@ -61,11 +65,15 @@
     "vite-plus": "^1.4.0"
   },
   "peerDependencies": {
+    "@babel/core": "^7.24.0",
     "@cloudflare/vitest-plugin": "^1.5.0",
     "typescript": ">=7 <8",
     "vite-plus": ">=1.4.0 <2"
   },
   "peerDependenciesMeta": {
+    "@babel/core": {
+      "optional": true
+    },
     "@cloudflare/vitest-plugin": {
       "optional": true
     }

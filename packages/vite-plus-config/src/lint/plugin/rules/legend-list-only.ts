@@ -1,4 +1,4 @@
-import type { ESTree } from "vite-plus/lint/plugins";
+import type { ESTree, Rule } from "vite-plus/lint/plugins";
 import { defineRule } from "vite-plus/lint/plugins";
 import { keyName } from "../key-name.ts";
 
@@ -7,7 +7,7 @@ import { keyName } from "../key-name.ts";
 const engines = new Set(["FlatList", "SectionList", "VirtualizedList", "VirtualizedSectionList"]);
 const owners = new Set(["react-native", "react-native-gesture-handler", "react-native-reanimated"]);
 
-export const legendListOnly = defineRule({
+export const legendListOnly: Rule = defineRule({
   meta: {
     messages: {
       engine:

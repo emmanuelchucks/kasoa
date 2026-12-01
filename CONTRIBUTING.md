@@ -16,7 +16,7 @@ Human review is the main constraint. Strict checks give both hand-written and ge
 - Prefer a native Oxlint rule. A `kasoa/` JavaScript rule is for what no native rule covers: any JavaScript rule at all makes lint hand each file to JavaScript, roughly doubling Oxlint's own time (type-aware checks cost more than both).
 - Preserve clear runtime boundaries between Node, browsers, React Native, Cloudflare Workers, and their test environments.
 
-For example, parallelize independent asynchronous work. Keep dependent work as a clear sequential loop and document a local `no-await-in-loop` exception at the relevant `await` when ordering is required.
+- Keep `no-await-in-loop` off by default: sequential loops for cursors, retries, durable steps, and browser journeys are intentional, and parallelizing independent work stays a review concern rather than a noisy lint.
 
 ## Verification
 

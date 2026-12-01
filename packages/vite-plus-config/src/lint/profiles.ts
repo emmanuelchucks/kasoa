@@ -1,5 +1,6 @@
 import type { LintConfig, LintProfile } from "./types.ts";
 import { browserRules } from "./rules/browser.ts";
+import { cloudflareWorkerRules } from "./rules/cloudflare-worker.ts";
 import { jestRules } from "./rules/jest.ts";
 import { nodeRules } from "./rules/node.ts";
 import { reactCoreRules } from "./rules/react-core.ts";
@@ -187,6 +188,7 @@ export const cloudflareWorkerLint: LintProfile = {
   env: cloudflareWorkerEnvironment,
   globals: cloudflareWorkerGlobals,
   plugins: [...BASE_LINT_PLUGINS],
+  rules: cloudflareWorkerRules,
 };
 
 export const nodeTestLint: LintProfile = {
@@ -195,6 +197,25 @@ export const nodeTestLint: LintProfile = {
   rules: {
     ...nodeRules,
     ...vitestRules,
+  },
+};
+
+export const playwrightTestLint: LintProfile = {
+  ...nodeLint,
+  env: {
+    ...nodeEnvironment,
+    browser: true,
+  },
+  rules: {
+    ...nodeRules,
+    // React Native configs set this at the top level; Playwright tests run in Node.
+    "kasoa/no-dynamic-import": "off",
+    "max-nested-callbacks": [
+      "error",
+      {
+        max: 4,
+      },
+    ],
   },
 };
 
@@ -222,5 +243,8 @@ export const browserTestLint: LintProfile = {
 export const cloudflareWorkerTestLint: LintProfile = {
   ...cloudflareWorkerLint,
   plugins: [...BASE_LINT_PLUGINS, "vitest"],
-  rules: vitestRules,
+  rules: {
+    ...cloudflareWorkerRules,
+    ...vitestRules,
+  },
 };

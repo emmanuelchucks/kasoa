@@ -1,5 +1,25 @@
 import type { LintRules } from "../types.ts";
 
+export const universalRestrictedImportPaths: readonly {
+  readonly name: string;
+  readonly message: string;
+}[] = [
+  {
+    name: "vitest",
+    message: "Import test APIs from vite-plus/test.",
+  },
+] as const;
+
+export const universalRestrictedImportPatterns: readonly {
+  readonly group: readonly string[];
+  readonly message: string;
+}[] = [
+  {
+    group: ["vitest/*"],
+    message: "Import test APIs from vite-plus/test.",
+  },
+] as const;
+
 export const universalRestrictedProperties = [
   {
     object: "Reflect",
@@ -13,6 +33,7 @@ export const universalRestrictedProperties = [
 
 export const universalRules: LintRules = {
   "kasoa/disable-reason": "error",
+  "kasoa/empty-catch-reason": "error",
   "kasoa/no-shadowed-globals": "error",
   "accessor-pairs": "error",
   "array-callback-return": "error",
@@ -51,7 +72,6 @@ export const universalRules: LintRules = {
     },
   ],
   "no-array-constructor": "error",
-  "no-await-in-loop": "error",
   "no-case-declarations": "error",
   "no-constructor-return": "error",
   "no-else-return": "error",
@@ -75,6 +95,16 @@ export const universalRules: LintRules = {
   "no-promise-executor-return": "error",
   "no-prototype-builtins": "error",
   "no-redeclare": "error",
+  "no-restricted-imports": [
+    "error",
+    {
+      paths: [...universalRestrictedImportPaths],
+      patterns: universalRestrictedImportPatterns.map(({ group, message }) => ({
+        group: [...group],
+        message,
+      })),
+    },
+  ],
   "no-restricted-properties": ["error", ...universalRestrictedProperties],
   "no-return-assign": "error",
   "no-script-url": "error",
@@ -254,6 +284,7 @@ export const universalRules: LintRules = {
   "unicorn/require-array-join-separator": "error",
   "unicorn/require-module-attributes": "error",
   "unicorn/require-number-to-fixed-digits-argument": "error",
+  "unicorn/require-post-message-target-origin": "off",
   "unicorn/switch-case-braces": "error",
   "unicorn/switch-case-break-position": "error",
   "unicorn/text-encoding-identifier-case": "error",

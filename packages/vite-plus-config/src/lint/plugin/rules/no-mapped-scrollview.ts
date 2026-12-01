@@ -1,5 +1,6 @@
-import type { Context, ESTree } from "vite-plus/lint/plugins";
+import type { Context, ESTree, Rule } from "vite-plus/lint/plugins";
 import { defineRule } from "vite-plus/lint/plugins";
+import { importOf } from "../jsx.ts";
 import { keyName } from "../key-name.ts";
 
 // React Native's scroll view, and the libraries' that wrap it, by the module each comes from.
@@ -61,28 +62,10 @@ function renderedAt(context: Context, fn: ESTree.Node) {
     });
 }
 
-/** Where a JSX element's name was imported from, and under what name, if it was imported. */
-function importOf(context: Context, element: ESTree.JSXOpeningElement) {
-  const { name } = element;
-  const variable =
-    name.type === "JSXIdentifier"
-      ? context.sourceCode
-          .getScope(element)
-          .references.find(({ identifier }) => identifier.start === name.start)?.resolved
-      : undefined;
-  const definition = variable?.defs.find(({ type }) => type === "ImportBinding");
-  const { node, parent } = definition ?? {};
-  let imported = "default";
-  if (node?.type === "ImportSpecifier") {
-    imported = node.imported.type === "Identifier" ? node.imported.name : node.imported.value;
-  }
-  return parent?.type === "ImportDeclaration" ? { from: parent.source.value, imported } : undefined;
-}
-
 // A list of data is a virtualised list; a ScrollView holds content written in code. Rendering a
 // constant written in code is that; rendering anything else (a query's rows, a prop, state),
 // anywhere under the ScrollView, is a list of data.
-export const noMappedScrollview = defineRule({
+export const noMappedScrollview: Rule = defineRule({
   meta: {
     defaultOptions: [{}],
     schema: [

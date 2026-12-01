@@ -2,6 +2,7 @@ import type { LintRules } from "../types.ts";
 import { universalRestrictedProperties } from "./universal.ts";
 
 export const reactNativeRules: LintRules = {
+  "kasoa/control-has-name": "error",
   "kasoa/legend-list-only": "error",
   "kasoa/no-dynamic-import": "error",
   "kasoa/no-mapped-scrollview": "error",

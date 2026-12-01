@@ -1,3 +1,4 @@
+import type { Rule } from "vite-plus/lint/plugins";
 import { runInNewContext } from "node:vm";
 import { defineRule } from "vite-plus/lint/plugins";
 
@@ -8,7 +9,7 @@ const languageGlobals = new Set(Object.getOwnPropertyNames(runInNewContext("glob
 // The React Compiler's output calls `Symbol.for` in every compiled component, so a binding named
 // `Symbol` (such as `const Symbol = withUniwind(...)`) breaks each one in its scope. Any
 // language global is the same hazard.
-export const noShadowedGlobals = defineRule({
+export const noShadowedGlobals: Rule = defineRule({
   meta: {
     messages: {
       shadowed:
