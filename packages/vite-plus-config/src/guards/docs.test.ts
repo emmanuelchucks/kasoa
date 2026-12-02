@@ -83,6 +83,40 @@ describe("docs guard", () => {
     ]);
   });
 
+  it("validates explicit anchorPaths, pathReferenceFiles, and directory anchors with repoPrefixes", () => {
+    const files = new Map<string, string>([
+      ["src/db/commit.ts", "export const commit = () => {};\n"],
+      ["src/lib/auth.ts", "export const auth = () => {};\n"],
+      ["shared/data/own-rows.ts", "export const ownRows = () => {};\n"],
+      [
+        "tooling/lint/bans.ts",
+        [
+          'const ok1 = "Use src/db/commit.ts and shared/data/ for writes.";',
+          'const ok2 = "Ignore globs src/areas/*/routes.ts, src/foo-*.ts, placeholders shared/<area>/components, and URLs https://example.com/src/gone.ts.";',
+          `const ok3 = \`src/routes/item-\${id}.tsx\`;`,
+          'const staleFile = "Use src/db/old-commit.ts instead.";',
+          'const staleDir = "Read through shared/legacy/ instead.";',
+        ].join("\n"),
+      ],
+      ["tooling/lint/bans.test.ts", 'const fixture = "src/does-not-exist.ts";\n'],
+      ["README.md", "See `src/lib/auth`, `shared/data/`, and `shared/missing-dir/`.\n"],
+    ]);
+
+    const result = checkDocReferences(files, {
+      repoPrefixes: ["src/", "shared/"],
+      anchorPaths: ["src/db/commit.ts", "shared/data/", "src/db/removed.ts"],
+      pathReferenceFiles: ["tooling/lint/**/*.ts", "!**/*.test.ts"],
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.problems).toStrictEqual([
+      "anchorPaths: src/db/removed.ts — no such file or folder",
+      "tooling/lint/bans.ts: src/db/old-commit.ts — no such file or folder",
+      "tooling/lint/bans.ts: shared/legacy — no such file or folder",
+      "README.md: shared/missing-dir — no such file or folder",
+    ]);
+  });
+
   it("checks repository docs from disk", () => {
     const result = checkRepoDocs({ root });
 

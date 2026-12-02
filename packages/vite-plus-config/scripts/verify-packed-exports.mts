@@ -166,6 +166,7 @@ import {
   checkDocReferences,
   checkReactCompiler,
   checkRepoDocs,
+  checkRuleProbes,
   collectReactCompilerSkips,
   createReactCompilerLogger,
   escapeGlob,
@@ -174,6 +175,8 @@ import {
   mergeOverridesPerFile,
   mergeRestrictedImports,
   mergeRestrictedNames,
+  normalizeOxlintRuleCode,
+  parseOxlintJsonDiagnostics,
   slugifyHeading,
 } from "@kasoa/vite-plus-config/guards";
 
@@ -188,7 +191,9 @@ if (slugifyHeading("Hello World") !== "hello-world") throw new Error("slugifyHea
 if (!markdownAnchors("# Hello").has("hello")) throw new Error("markdownAnchors failed");
 if (!checkDocReferences(new Map([["README.md", "# Hi\\n"]])).ok) throw new Error("checkDocReferences failed");
 if (findDisablesInSource("a.ts", "export const x = 1;").length !== 0) throw new Error("findDisablesInSource failed");
-if (typeof checkDisables !== "function" || typeof checkRepoDocs !== "function") throw new Error("Missing guard helpers");
+if (typeof checkDisables !== "function" || typeof checkRepoDocs !== "function" || typeof checkRuleProbes !== "function") throw new Error("Missing guard helpers");
+if (normalizeOxlintRuleCode("eslint(no-console)") !== "no-console") throw new Error("normalizeOxlintRuleCode failed");
+if (parseOxlintJsonDiagnostics('{"diagnostics":[]}').length !== 0) throw new Error("parseOxlintJsonDiagnostics failed");
 if (typeof mergeOverridesPerFile !== "function" || typeof mergeRestrictedImports !== "function" || typeof mergeRestrictedNames !== "function") {
   throw new Error("Missing scope helpers");
 }
@@ -316,12 +321,12 @@ export default createReactNativeTestProject(projectOptions);
   await run(process.execPath, [resolvePath(fixturePath, "react-native-consumer.mjs")], fixturePath);
   await typeCheck(fixturePath);
 
-  // Oxlint loads Kasoa's own rules from the file the published package resolves.
+  // Oxlint loads Kasoa's own rules and bundled JS plugins from the packed package.
   await writeFile(
     resolvePath(fixturePath, "vite.config.mjs"),
-    `import { baseToolingConfig, composeConfig } from "@kasoa/vite-plus-config";
+    `import { baseToolingConfig, composeConfig, playwrightTestLintConfig, reactCoreConfig } from "@kasoa/vite-plus-config";
 
-export default composeConfig(baseToolingConfig, { lint: { options: { typeAware: false, typeCheck: false } } });
+export default composeConfig(baseToolingConfig, reactCoreConfig, playwrightTestLintConfig, { lint: { options: { typeAware: false, typeCheck: false } } });
 `,
   );
   await writeFile(resolvePath(fixturePath, "package.json"), '{"private":true,"type":"module"}\n');
@@ -329,18 +334,28 @@ export default composeConfig(baseToolingConfig, { lint: { options: { typeAware: 
     resolvePath(fixturePath, "shadowed.mjs"),
     "export const Symbol = 1;\nPromise.resolve().catch(() => {});\n",
   );
+  await writeFile(
+    resolvePath(fixturePath, "e2e.spec.mjs"),
+    "export async function journey(page) { await page.waitForTimeout(100); }\n",
+  );
+  await writeFile(
+    resolvePath(fixturePath, "derived.jsx"),
+    'import { useEffect, useState } from "react";\nexport function useDerived(x) { const [y, setY] = useState(0); useEffect(() => { setY(x * 2); }, [x]); return y; }\n',
+  );
   const lint = spawnSync(
     resolvePath(packageNodeModules, ".bin/vp"),
-    ["lint", "--format", "unix", "shadowed.mjs"],
+    ["lint", "--format", "unix", "shadowed.mjs", "e2e.spec.mjs", "derived.jsx"],
     { cwd: fixturePath, encoding: "utf8" },
   );
 
   const lintOutput = `${lint.stdout}${lint.stderr}`;
   if (
     !lintOutput.includes("[Error/kasoa(no-shadowed-globals)]") ||
-    !lintOutput.includes("[Error/kasoa(empty-catch-reason)]")
+    !lintOutput.includes("[Error/kasoa(empty-catch-reason)]") ||
+    !lintOutput.includes("[Error/playwright(no-wait-for-timeout)]") ||
+    !lintOutput.includes("[Error/react-you-might-not-need-an-effect(no-derived-state)]")
   ) {
-    throw new Error(`The packed lint plugin did not run expected rules:\n${lintOutput}`);
+    throw new Error(`The packed lint plugins did not run expected rules:\n${lintOutput}`);
   }
 } finally {
   await rm(fixturePath, { force: true, recursive: true });

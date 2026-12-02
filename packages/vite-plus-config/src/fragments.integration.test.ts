@@ -259,7 +259,7 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
       ),
       writeFixtureFile(
         "vitest.setup.ts",
-        'import { vi } from "vite-plus/test";\n\nvi.mock(import("./dependency.ts"));\n',
+        'import { vi } from "vite-plus/test";\n\nvi.mock("react-native", () => ({ View: "View" }));\n',
       ),
       writeFixtureFile(
         "rn-vitest-native.test.ts",
@@ -272,6 +272,10 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
       writeFixtureFile(
         "effect-component.tsx",
         'import { useEffect } from "react";\n\nexport function Card(): JSX.Element {\n  useEffect(() => undefined, []);\n  return <div />;\n}\n',
+      ),
+      writeFixtureFile(
+        "derived-effect.tsx",
+        'import { useEffect, useState } from "react";\n\nexport function useDerived(value: number): number {\n  const [copy, setCopy] = useState(0);\n  useEffect(() => {\n    setCopy(value * 2);\n  }, [value]);\n  return copy;\n}\n',
       ),
       writeFixtureFile(
         "native-list.tsx",
@@ -288,7 +292,20 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
       ),
       writeFixtureFile(
         "test/setup.ts",
-        'import { vi } from "vite-plus/test";\n\nvi.mock(import("../dependency.ts"));\n',
+        'import { vi } from "vite-plus/test";\n\nvi.mock("expo-router", () => ({ useRouter: () => ({}) }));\n',
+      ),
+      writeFixtureFile(
+        "fetch-no-timeout.ts",
+        'export const load = async (): Promise<Response> => fetch("https://example.com");\n',
+      ),
+      writeFixtureFile(
+        "error-handling.ts",
+        'export function handle(): string {\n  try {\n    return "ok";\n  } catch (error) {\n    if (error instanceof Error && error.message.includes("UNIQUE")) return "dup";\n    return String(error);\n  }\n}\n',
+      ),
+      writeFixtureFile("hex-literal.ts", "export const mask = 0xff;\n"),
+      writeFixtureFile(
+        "playwright-flake.spec.ts",
+        "export async function journey(page: { waitForTimeout: (ms: number) => Promise<void> }): Promise<void> {\n  await page.waitForTimeout(500);\n}\n",
       ),
       writeFixtureFile(
         "sequential-await.ts",
@@ -427,7 +444,7 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
     expect(result.output).toContain("[Error/vitest(no-restricted-vi-methods)]");
   });
 
-  it("lets React Native Vitest tests and setup files mock modules", async () => {
+  it("lets React Native Vitest tests mock external/native modules while banning internal mocks", async () => {
     await useFragments([
       "baseToolingConfig",
       "reactCoreConfig",
@@ -435,9 +452,12 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
       "reactNativeTestLintConfig",
     ]);
 
-    expect(lint("module-replacement.test.ts")).toStrictEqual({ output: "", status: 0 });
     expect(lint("vitest.setup.ts")).toStrictEqual({ output: "", status: 0 });
     expect(lint("test/setup.ts")).toStrictEqual({ output: "", status: 0 });
+
+    const internalMock = lint("module-replacement.test.ts");
+    expect(internalMock.status).toBe(1);
+    expect(internalMock.output).toContain("[Error/kasoa(no-internal-test-mocks)]");
   });
 
   it("scopes React Native Vitest tests to their app in a workspace", async () => {
@@ -521,12 +541,18 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
   it("applies Kasoa's own rules where each profile calls for them", async () => {
     await useFragments(["baseToolingConfig", "reactCoreConfig"]);
 
-    const universalResult = lint("kasoa-universal.ts", "empty-catch.ts");
+    const universalResult = lint("kasoa-universal.ts", "empty-catch.ts", "error-handling.ts");
 
     expect(universalResult.output).toContain("[Error/kasoa(disable-reason)]");
     expect(universalResult.output).toContain("[Error/kasoa(empty-catch-reason)]");
     expect(universalResult.output).toContain("[Error/kasoa(no-shadowed-globals)]");
+    expect(universalResult.output).toContain("[Error/kasoa(no-stringified-error)]");
+    expect(universalResult.output).toContain("[Error/kasoa(no-error-text-matching)]");
+    expect(lint("hex-literal.ts")).toStrictEqual({ output: "", status: 0 });
     expect(lint("effect-component.tsx").output).toContain("[Error/kasoa(effects-in-hooks)]");
+    expect(lint("derived-effect.tsx").output).toContain(
+      "[Error/react-you-might-not-need-an-effect(no-derived-state)]",
+    );
     expect(lint("compiled-render.tsx").output).toContain("[Error/kasoa(compiled-render)]");
     expect(lint("native-list.tsx", "dynamic-import.ts").output).not.toContain("[Error/kasoa(");
 
@@ -540,9 +566,11 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
 
     expect(lint("dynamic-import.ts").output).not.toContain("[Error/kasoa(no-dynamic-import)]");
     expect(lint("whole-env.ts").output).toContain("[Error/kasoa(whole-env)]");
+    expect(lint("fetch-no-timeout.ts").output).toContain("[Error/kasoa(fetch-timeout)]");
 
-    await useFragments(["baseToolingConfig", "nodeTestLintConfig"]);
+    await useFragments(["baseToolingConfig", "nodeRuntimeConfig", "nodeTestLintConfig"]);
 
+    expect(lint("fetch-no-timeout.ts").output).toContain("[Error/kasoa(fetch-timeout)]");
     expect(lint("short-timeout.test.ts").output).toContain("[Error/kasoa(test-timeout)]");
   });
 
@@ -560,10 +588,13 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
     expect(subpathImport.output).toContain("[Error/eslint(no-restricted-imports)]");
   });
 
-  it("supports Playwright tests with Node and browser globals and without Vitest rules", async () => {
+  it("supports Playwright tests with Node and browser globals and Playwright rules", async () => {
     await useFragments(["baseToolingConfig", "browserRuntimeConfig", "playwrightTestLintConfig"]);
 
     expect(lint("playwright.spec.ts")).toStrictEqual({ output: "", status: 0 });
+    expect(lint("playwright-flake.spec.ts").output).toContain(
+      "[Error/playwright(no-wait-for-timeout)]",
+    );
     expectUndefinedGlobal(lint("cloudflare.ts"), "WebSocketPair");
   });
 

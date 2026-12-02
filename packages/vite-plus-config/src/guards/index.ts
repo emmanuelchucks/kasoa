@@ -12,6 +12,13 @@ export type {
   DocBudget,
   DocReferencesResult,
 } from "./docs.ts";
+export { checkRuleProbes, normalizeOxlintRuleCode, parseOxlintJsonDiagnostics } from "./probes.ts";
+export type {
+  CheckRuleProbesOptions,
+  LintRuleProbe,
+  OxlintDiagnostic,
+  RuleProbesResult,
+} from "./probes.ts";
 export {
   checkReactCompiler,
   collectReactCompilerSkips,

@@ -24,17 +24,21 @@ export const universalRestrictedProperties = [
   {
     object: "Reflect",
     property: "get",
+    message: "Read the typed property directly instead of using untyped Reflect.get.",
   },
   {
     object: "Reflect",
     property: "apply",
+    message: "Call the function directly instead of using untyped Reflect.apply.",
   },
 ] as const;
 
 export const universalRules: LintRules = {
   "kasoa/disable-reason": "error",
   "kasoa/empty-catch-reason": "error",
+  "kasoa/no-error-text-matching": "error",
   "kasoa/no-shadowed-globals": "error",
+  "kasoa/no-stringified-error": "error",
   "accessor-pairs": "error",
   "array-callback-return": "error",
   "arrow-body-style": "error",
@@ -241,7 +245,6 @@ export const universalRules: LintRules = {
   "unicorn/no-useless-switch-case": "error",
   "unicorn/no-useless-undefined": "error",
   "unicorn/no-zero-fractions": "error",
-  "unicorn/number-literal-case": "error",
   "unicorn/numeric-separators-style": "error",
   "unicorn/prefer-array-find": "error",
   "unicorn/prefer-array-flat": "error",

@@ -40,7 +40,7 @@ export const testTimeout: Rule = defineRule({
     ],
     messages: {
       short:
-        "A test's timeout is at least {{least}} ms. Leave it out, or raise it above the suite default.",
+        "A test's timeout must be at least {{least}} ms (shorter timeouts let Vitest abandon a running test without disposing `await using` resources). Leave it out, or raise it above the suite default.",
     },
   },
   create(context) {

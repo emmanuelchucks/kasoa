@@ -33,6 +33,20 @@ tsxRuleTester.run("restricted-names", restrictedNames, {
       filename: "src/lib/cache.ts",
       options: [scoped],
     },
+    {
+      code: "export const ok = () => write(() => acceptRequest());",
+      options: [
+        { call: "acceptRequest", unlessInside: ["write", "act"], message: "Wrap in write()." },
+      ],
+    },
+    {
+      code: "export const ok = () => useQuery({ queryKey: ['a'], meta: live });",
+      options: [{ call: "useQuery", withoutKey: "meta", message: "Set meta." }],
+    },
+    {
+      code: "export const ok = (ms: number) => new Date(ms);",
+      options: [{ new: "Date", noArgs: true, message: "Use injected clock." }],
+    },
   ],
   invalid: [
     {
@@ -70,6 +84,38 @@ tsxRuleTester.run("restricted-names", restrictedNames, {
       code: "export const bad = (client) => client.setQueryData();",
       filename: "/repo/src/screens/chat.tsx",
       options: [{ ...scoped, root: "/repo" }],
+      errors: [{ messageId: "banned" }],
+    },
+    {
+      code: "export const bad = () => acceptRequest();",
+      options: [
+        { call: "acceptRequest", unlessInside: ["write", "act"], message: "Wrap in write()." },
+      ],
+      errors: [{ messageId: "banned" }],
+    },
+    {
+      code: "export const bad = () => useQuery({ queryKey: ['a'] });",
+      options: [{ call: "useQuery", withoutKey: "meta", message: "Set meta." }],
+      errors: [{ messageId: "banned" }],
+    },
+    {
+      code: "export const bad = () => useQuery();",
+      options: [{ call: "useQuery", withoutKey: "meta", message: "Set meta." }],
+      errors: [{ messageId: "banned" }],
+    },
+    {
+      code: "export const bad = () => ownRows('items');",
+      options: [{ call: "ownRows", arg: 1, withoutKey: "meta", message: "Set meta." }],
+      errors: [{ messageId: "banned" }],
+    },
+    {
+      code: "export const bad = () => ownRows('items', { queryKey: ['a'] });",
+      options: [{ call: "ownRows", arg: 1, withoutKey: "meta", message: "Set meta." }],
+      errors: [{ messageId: "banned" }],
+    },
+    {
+      code: "export const bad = () => new Date();",
+      options: [{ new: "Date", noArgs: true, message: "Use injected clock." }],
       errors: [{ messageId: "banned" }],
     },
   ],

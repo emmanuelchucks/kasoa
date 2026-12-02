@@ -1,13 +1,24 @@
 import type { LintConfig, LintProfile } from "./types.ts";
+import { playwrightPluginFile, reactYouMightNotNeedAnEffectPluginFile } from "./plugin-file.ts";
 import { browserRules } from "./rules/browser.ts";
 import { cloudflareWorkerRules } from "./rules/cloudflare-worker.ts";
 import { nodeRules } from "./rules/node.ts";
+import { playwrightRules } from "./rules/playwright.ts";
 import { reactCoreRules } from "./rules/react-core.ts";
 import { reactDomRules } from "./rules/react-dom.ts";
 import { reactNativeRules } from "./rules/react-native.ts";
 import { vitestRules } from "./rules/vitest.ts";
 
 export const BASE_LINT_PLUGINS = ["typescript", "unicorn", "oxc", "import", "promise"] as const;
+
+const reactEffectJsPlugins = [
+  {
+    name: "react-you-might-not-need-an-effect",
+    specifier: reactYouMightNotNeedAnEffectPluginFile,
+  },
+];
+
+const playwrightJsPlugins = [{ name: "playwright", specifier: playwrightPluginFile }];
 
 export const neutralEnvironment: NonNullable<LintConfig["env"]> = {
   browser: false,
@@ -86,6 +97,7 @@ export const browserLint: LintProfile = {
 };
 
 export const reactCoreLint: LintProfile = {
+  jsPlugins: [...reactEffectJsPlugins],
   plugins: [...BASE_LINT_PLUGINS, "react"],
   rules: reactCoreRules,
 };
@@ -149,6 +161,7 @@ export const reactNativeRuntimeLint: LintProfile = {
 export const reactWebLint: LintProfile = {
   env: browserEnvironment,
   globals: platformGlobalsOff,
+  jsPlugins: [...reactEffectJsPlugins],
   plugins: [...BASE_LINT_PLUGINS, "react", "jsx-a11y"],
   rules: {
     ...browserRules,
@@ -160,6 +173,7 @@ export const reactWebLint: LintProfile = {
 export const reactNativeLint: LintProfile = {
   env: reactNativeEnvironment,
   globals: reactNativeGlobals,
+  jsPlugins: [...reactEffectJsPlugins],
   plugins: [...BASE_LINT_PLUGINS, "react"],
   rules: {
     ...reactCoreRules,
@@ -189,26 +203,21 @@ export const playwrightTestLint: LintProfile = {
     ...nodeEnvironment,
     browser: true,
   },
+  jsPlugins: [...playwrightJsPlugins],
   rules: {
     ...nodeRules,
-    // React Native configs set this at the top level; Playwright tests run in Node.
-    "kasoa/no-dynamic-import": "off",
-    "max-nested-callbacks": [
-      "error",
-      {
-        max: 4,
-      },
-    ],
+    ...playwrightRules,
   },
 };
 
 // Node can't load React Native or Expo's native modules, so Vitest tests of React Native code
 // stand them in with module mocks. Those stand-ins rarely match the native module's types, which
-// `vi.mock(import(...))` would require.
+// `vi.mock(import(...))` would require. Internal modules remain banned by `kasoa/no-internal-test-mocks`.
 export const reactNativeTestLint: LintProfile = {
   ...nodeTestLint,
   rules: {
     ...nodeTestLint.rules,
+    "kasoa/no-internal-test-mocks": "error",
     "vitest/no-restricted-vi-methods": "off",
     "vitest/prefer-import-in-mock": "off",
   },

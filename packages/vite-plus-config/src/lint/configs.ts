@@ -10,7 +10,7 @@ import {
   TEST_FILES,
   VITEST_SETUP_FILES,
 } from "../constants.ts";
-import { kasoaPluginFile } from "./plugin-file.ts";
+import { kasoaPluginFile, reactYouMightNotNeedAnEffectPluginFile } from "./plugin-file.ts";
 import {
   BASE_LINT_PLUGINS,
   browserEnvironment,
@@ -97,6 +97,12 @@ export const browserRuntimeLintConfig: LintConfig = {
 };
 
 export const reactCoreLintConfig: LintConfig = {
+  jsPlugins: [
+    {
+      name: "react-you-might-not-need-an-effect",
+      specifier: reactYouMightNotNeedAnEffectPluginFile,
+    },
+  ],
   plugins: ["react"],
   extends: [{ rules: reactCoreRules }],
 };

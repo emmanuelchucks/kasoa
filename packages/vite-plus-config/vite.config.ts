@@ -14,6 +14,11 @@ export default composeConfig(
   {
     pack: {
       deps: {
+        onlyBundle: [
+          "eslint-plugin-playwright",
+          "eslint-plugin-react-you-might-not-need-an-effect",
+          "globals",
+        ],
         neverBundle: [
           "vite-plus",
           "@cloudflare/vitest-plugin",
@@ -27,6 +32,9 @@ export default composeConfig(
         "src/cloudflare-workers/index": "./src/cloudflare-workers/index.ts",
         "src/guards/index": "./src/guards/index.ts",
         "src/lint/plugin/index": "./src/lint/plugin/index.ts",
+        "src/lint/bundled/playwright": "./src/lint/bundled/playwright.ts",
+        "src/lint/bundled/react-you-might-not-need-an-effect":
+          "./src/lint/bundled/react-you-might-not-need-an-effect.ts",
         "src/react-native/index": "./src/react-native/index.ts",
       },
     },

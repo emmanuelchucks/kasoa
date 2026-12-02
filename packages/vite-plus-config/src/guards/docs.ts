@@ -15,6 +15,10 @@ export interface CheckDocReferencesOptions {
   readonly repoPrefixes?: readonly string[];
   /** Also check `docs/<path>.md#anchor` references inside non-Markdown source files (default: false). */
   readonly scanCodeForDocs?: boolean;
+  /** Explicit repo-relative file or folder paths (for example structural anchors named in lint messages) that must exist. */
+  readonly anchorPaths?: readonly string[];
+  /** Globs of non-Markdown files (supports `!` exclusions) to scan for concrete repo-rooted path references in strings or comments. */
+  readonly pathReferenceFiles?: readonly string[];
   /** Generated or untracked paths treated as valid targets. */
   readonly ignorePaths?: readonly string[] | ((path: string) => boolean);
   /** Top-level folder names outside the repo that no file may reference (for example, local scratch dirs). */
@@ -57,6 +61,8 @@ const MARKDOWN_LINK = /\]\((?!https?:|mailto:)(?<link>[^)\s#]*)(?:#(?<anchor>[^)
 const DOC_LINK = /(?<![\w/.-])docs\/(?<path>[\w./-]+\.md)(?:#(?<anchor>[\w-]+))?/gu;
 const BACKTICKED = /`(?<token>[^`\n]+)`/gu;
 const OUTSIDE_PATH = /(?<![\w./@-])(?<path>(?<top>[a-z]+)\/[\w.-]+(?:\/[\w.-]*)*)/gu;
+const CODE_REPO_PATH =
+  /(?<![\w./@:-])(?<path>(?<top>[a-zA-Z][\w-]*)\/[^\s"'`(),;]+)(?=$|[\s"'`(),;])/gu;
 
 /** A heading's anchor as GitHub makes it, from the heading's text. */
 export function slugifyHeading(heading: string): string {
@@ -126,13 +132,56 @@ function isRepoPathToken(token: string, context: PathTokenContext): boolean {
   if (!PATH_LIKE.test(cleaned) || cleaned.includes("..")) return false;
   if (context.explicitPrefixes !== undefined) {
     return (
-      context.explicitPrefixes.some((prefix) => cleaned.startsWith(prefix)) &&
-      FILE_EXTENSION.test(cleaned)
+      context.explicitPrefixes.some(
+        (prefix) => cleaned.startsWith(prefix) && cleaned.length > prefix.length,
+      ) &&
+      (FILE_EXTENSION.test(cleaned) || token.endsWith("/"))
     );
   }
   const [first = ""] = cleaned.split("/");
   if (!FILE_EXTENSION.test(cleaned)) return cleaned.includes("/") && context.top.has(first);
   return !cleaned.includes("/") || context.folders.has(first);
+}
+
+function matchesGlobList(file: string, patterns: readonly string[]): boolean {
+  let matched = false;
+  for (const pattern of patterns) {
+    if (pattern.startsWith("!")) {
+      if (matchesGlob(file, pattern.slice(1))) matched = false;
+    } else if (matchesGlob(file, pattern)) {
+      matched = true;
+    }
+  }
+  return matched;
+}
+
+function checkCodeRepoPaths(
+  entry: { readonly file: string; readonly text: string },
+  context: PathTokenContext,
+  checkTarget: (from: string, path: string, anchor?: string) => void,
+): void {
+  const allowedTop =
+    context.explicitPrefixes === undefined
+      ? context.top
+      : new Set(context.explicitPrefixes.map((prefix) => prefix.replace(/\/.*$/u, "")));
+
+  for (const match of entry.text.matchAll(CODE_REPO_PATH)) {
+    const raw = (match.groups?.path ?? "").replace(/[.:!?]+$/u, "");
+    const top = match.groups?.top ?? "";
+    if (!allowedTop.has(top)) continue;
+    if (raw.includes("*") || raw.includes("<") || raw.includes("{") || raw.includes("$")) continue;
+    const cleaned = stripLineSuffix(raw);
+    if (!PATH_LIKE.test(cleaned) || cleaned.includes("..")) continue;
+    if (
+      context.explicitPrefixes !== undefined &&
+      !context.explicitPrefixes.some(
+        (prefix) => cleaned.startsWith(prefix) && cleaned.length > prefix.length,
+      )
+    ) {
+      continue;
+    }
+    checkTarget(entry.file, cleaned);
+  }
 }
 
 function checkForbiddenPrefixes(
@@ -243,9 +292,20 @@ export function checkDocReferences(
 
   let docFilesChecked = 0;
 
+  for (const anchor of options.anchorPaths ?? []) {
+    checkTarget("anchorPaths", stripLineSuffix(anchor));
+  }
+
   for (const [file, text] of files) {
     checkForbiddenPrefixes({ file, text }, { forbidden, top, problems });
     if (options.scanCodeForDocs === true) checkCodeDocLinks(file, text, checkTarget);
+    if (
+      options.pathReferenceFiles !== undefined &&
+      !file.endsWith(".md") &&
+      matchesGlobList(file, options.pathReferenceFiles)
+    ) {
+      checkCodeRepoPaths({ file, text }, tokenContext, checkTarget);
+    }
     if (!shouldCheckDoc(file)) continue;
 
     docFilesChecked += 1;

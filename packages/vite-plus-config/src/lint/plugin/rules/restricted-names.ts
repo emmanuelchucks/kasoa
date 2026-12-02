@@ -4,7 +4,7 @@ import { defineRule } from "vite-plus/lint/plugins";
 import { importOf } from "../jsx.ts";
 import { keyName } from "../key-name.ts";
 
-/** One banned object key, member path, or JSX attribute. */
+/** One banned object key, member path, JSX attribute, call, or constructor expression. */
 export type NameBan =
   | { readonly key: string | readonly string[]; readonly message: string }
   | { readonly member: string; readonly message: string }
@@ -15,6 +15,24 @@ export type NameBan =
       readonly onDom?: boolean;
       /** Packages whose components take the attribute as their own prop, not as a DOM handler. */
       readonly exceptFrom?: readonly string[];
+      readonly message: string;
+    }
+  | {
+      /** Function or method name(s) banned when invoked. */
+      readonly call: string | readonly string[];
+      /** Allow the call when nested inside a callback passed to one of these callee names. */
+      readonly unlessInside?: string | readonly string[];
+      /** Ban only when the options object at `arg` (default 0) omits this key. */
+      readonly withoutKey?: string;
+      /** Argument index holding the options object for `withoutKey` (default 0). */
+      readonly arg?: number;
+      readonly message: string;
+    }
+  | {
+      /** Constructor name(s) banned in `new X(...)` expressions (for example `"Date"`). */
+      readonly new: string | readonly string[];
+      /** When true, ban only zero-argument constructor calls (for example `new Date()`). */
+      readonly noArgs?: boolean;
       readonly message: string;
     };
 
@@ -37,6 +55,8 @@ function isNameBan(value: unknown): value is NameBan {
   if ("key" in value) return isNameOrNames(value.key);
   if ("member" in value) return typeof value.member === "string";
   if ("attribute" in value) return isNameOrNames(value.attribute);
+  if ("call" in value) return isNameOrNames(value.call);
+  if ("new" in value) return isNameOrNames(value.new);
   return false;
 }
 
@@ -97,8 +117,41 @@ function memberNamesOf(node: ESTree.MemberExpression): string[] {
   return names;
 }
 
-// Oxlint has no `no-restricted-syntax`, so banned object keys, member paths, and JSX attributes
-// are passed here as plain data, either via per-file overrides or scoped `{ files, ban }` entries.
+/** The name a call is made by: a function's (`createRoute`) or a method's (`client.prefetchQuery`). */
+function calledName(callee: ESTree.Node): string | undefined {
+  if (callee.type === "Identifier") return callee.name;
+  if (callee.type === "MemberExpression") return keyName(callee.property, callee.computed);
+  return undefined;
+}
+
+/** Whether `node` sits inside a callback passed to a call whose callee matches `owners`. */
+function isInsideCallbackOf(node: ESTree.Node, owners: readonly string[]): boolean {
+  let at: ESTree.Node | null = node.parent;
+  let inFunction = false;
+  while (at !== null) {
+    if (at.type === "ArrowFunctionExpression" || at.type === "FunctionExpression") {
+      inFunction = true;
+    } else if (inFunction && at.type === "CallExpression") {
+      const name = calledName(at.callee);
+      if (name !== undefined && owners.includes(name)) return true;
+    }
+    at = at.parent;
+  }
+  return false;
+}
+
+function optionsHasKey(node: ESTree.Node | undefined, requiredKey: string): boolean {
+  if (node === undefined) return false;
+  if (node.type !== "ObjectExpression") return true;
+  return node.properties.some(
+    (property) =>
+      property.type === "SpreadElement" || keyName(property.key, property.computed) === requiredKey,
+  );
+}
+
+// Oxlint has no `no-restricted-syntax`, so banned object keys, member paths, JSX attributes,
+// calls, and constructor expressions are passed here as plain data, either via per-file overrides
+// or scoped `{ files, ban }` entries.
 export const restrictedNames: Rule = defineRule({
   meta: {
     messages: { banned: "{{ name }}: {{ message }}" },
@@ -122,6 +175,24 @@ export const restrictedNames: Rule = defineRule({
     );
     const attributes = bans.flatMap((ban) =>
       "attribute" in ban ? [{ ...ban, names: listed(ban.attribute) }] : [],
+    );
+    const calls = bans.flatMap((ban) =>
+      "call" in ban
+        ? [
+            {
+              names: listed(ban.call),
+              unlessInside: ban.unlessInside === undefined ? [] : listed(ban.unlessInside),
+              withoutKey: ban.withoutKey,
+              arg: ban.arg ?? 0,
+              message: ban.message,
+            },
+          ]
+        : [],
+    );
+    const constructors = bans.flatMap((ban) =>
+      "new" in ban
+        ? [{ names: listed(ban.new), noArgs: ban.noArgs === true, message: ban.message }]
+        : [],
     );
 
     const reportMembers = (node: ESTree.Node, names: readonly string[]) => {
@@ -178,6 +249,34 @@ export const restrictedNames: Rule = defineRule({
         while (name.parent.type === "JSXMemberExpression") name = name.parent;
         if (name.parent.type === "JSXClosingElement") return;
         reportMembers(node, jsxNamesOf(node));
+      },
+      CallExpression(node) {
+        const name = calledName(node.callee);
+        if (name === undefined) return;
+        for (const ban of calls) {
+          if (!ban.names.includes(name)) continue;
+          if (ban.unlessInside.length > 0 && isInsideCallbackOf(node, ban.unlessInside)) continue;
+          if (
+            ban.withoutKey !== undefined &&
+            optionsHasKey(node.arguments[ban.arg], ban.withoutKey)
+          ) {
+            continue;
+          }
+          context.report({ node, messageId: "banned", data: { name, message: ban.message } });
+        }
+      },
+      NewExpression(node) {
+        const name = calledName(node.callee);
+        if (name === undefined) return;
+        for (const ban of constructors) {
+          if (!ban.names.includes(name)) continue;
+          if (ban.noArgs && node.arguments.length > 0) continue;
+          context.report({
+            node,
+            messageId: "banned",
+            data: { name: `new ${name}`, message: ban.message },
+          });
+        }
       },
     };
   },

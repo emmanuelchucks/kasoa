@@ -55,9 +55,11 @@ const isThisEnv = (node: ESTree.MemberExpression): boolean =>
 export const wholeEnv: Rule = defineRule({
   meta: {
     messages: {
-      once: "Read this.env once, into a field typed with only the bindings this class uses.",
-      whole: "Type this field with only the bindings this class uses, not the whole Env.",
-      constructor: "Pass the Env only to super, and read it from the class's bindings field.",
+      once: 'Read `this.env` once into a narrowed class field (for example `readonly #bindings: Pick<Env, "DB"> = this.env;`), then read from that field instead.',
+      whole:
+        'Type this field with only the bindings this class uses (for example `Pick<Env, "DB">`), not the whole `Env`.',
+      constructor:
+        "Pass `env` only to `super(ctx, env)`; read bindings through the class's narrowed bindings field (`readonly #bindings: Pick<Env, ...> = this.env;`).",
     },
   },
   create(context) {

@@ -36,9 +36,10 @@ const enable = (open: Open, rules: string[]) => {
 export const disableReason: Rule = defineRule({
   meta: {
     messages: {
-      reason: "Say why after ` -- `, in at least 10 characters.",
+      reason:
+        "Fix the underlying code first if possible; if the suppression is unavoidable, explain why after ` -- ` in at least 10 characters.",
       unclosed:
-        "Close this with `oxlint-enable {{rules}}`, so it covers only the lines that need it.",
+        "Close this block with `oxlint-enable{{rules}}` so the suppression covers only the lines that need it.",
     },
   },
   create(context) {
@@ -60,7 +61,11 @@ export const disableReason: Rule = defineRule({
         for (const { comment, rules } of open) {
           if (rules.size > 0) {
             const names = [...rules].filter((rule) => rule !== "*").join(", ");
-            context.report({ node: comment, messageId: "unclosed", data: { rules: names } });
+            context.report({
+              node: comment,
+              messageId: "unclosed",
+              data: { rules: names === "" ? "" : ` ${names}` },
+            });
           }
         }
       },

@@ -26,7 +26,7 @@ export const effectsInHooks: Rule = defineRule({
   meta: {
     messages: {
       effect:
-        "Call {{name}} in a custom hook named for what it syncs with (`useSomething`), not in a component or plain function.",
+        "Derive state during render or handle side effects in event handlers first. If {{name}} truly syncs with an external system, extract a custom hook named for what it syncs with (`useSomething`).",
     },
   },
   create(context) {
