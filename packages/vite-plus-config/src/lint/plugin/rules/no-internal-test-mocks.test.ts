@@ -4,6 +4,9 @@ import { noInternalTestMocks } from "./no-internal-test-mocks.ts";
 ruleTester.run("no-internal-test-mocks", noInternalTestMocks, {
   valid: [
     'vi.mock("react-native", () => ({ View: "View" }));',
+    'vi.mock("../../../node_modules/react-native/Libraries/ReactNative/UIManager.js", () => ({}));',
+    'vi.mock("./node_modules/expo-file-system/build/index.js", () => ({}));',
+    'vi.mock("/abs/node_modules/react-native/index.js", () => ({}));',
     'vi.mock("expo-router", () => ({ useRouter: () => ({}) }));',
     'vi.mock("@legendapp/list/react-native", () => ({}));',
     'vi.doMock("expo-secure-store", () => ({}));',
@@ -59,6 +62,19 @@ ruleTester.run("no-internal-test-mocks", noInternalTestMocks, {
     {
       code: 'vi.mock("/src/db", () => ({}));',
       errors: [{ messageId: "internal", data: { specifier: "/src/db" } }],
+    },
+    {
+      code: 'vi.mock("../../../node_modules/react-native/../../src/db", () => ({}));',
+      errors: [
+        {
+          messageId: "internal",
+          data: { specifier: "../../../node_modules/react-native/../../src/db" },
+        },
+      ],
+    },
+    {
+      code: 'vi.mock("./my_node_modules/db", () => ({}));',
+      errors: [{ messageId: "internal", data: { specifier: "./my_node_modules/db" } }],
     },
     {
       code: 'import { vi as v } from "vite-plus/test";\nv.mock("./db", () => ({}));',

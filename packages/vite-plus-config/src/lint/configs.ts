@@ -1,16 +1,14 @@
 import type { LintConfig } from "./types.ts";
 import {
   CLOUDFLARE_WORKER_IGNORE_PATTERNS,
-  CODE_FILES,
   COMMONJS_FILES,
   CONFIG_FILES,
   DEFAULT_IGNORE_PATTERNS,
   REACT_NATIVE_IGNORE_PATTERNS,
-  RUNTIME_OVERRIDE_EXCLUDE_FILES,
   TEST_FILES,
   VITEST_SETUP_FILES,
 } from "../constants.ts";
-import { kasoaPluginFile, reactYouMightNotNeedAnEffectPluginFile } from "./plugin-file.ts";
+import { kasoaPluginFile } from "./plugin-file.ts";
 import {
   BASE_LINT_PLUGINS,
   browserEnvironment,
@@ -24,6 +22,7 @@ import {
   nodeLint,
   nodeTestLint,
   playwrightTestLint,
+  reactEffectJsPlugins,
   reactNativeRuntimeLint,
   reactNativeTestLint,
 } from "./profiles.ts";
@@ -56,7 +55,7 @@ export const baseLintConfig: LintConfig = {
       files: [...COMMONJS_FILES],
       ...nodeLint,
       rules: {
-        ...nodeRules,
+        ...nodeLint.rules,
         "typescript/no-require-imports": "off",
       },
     },
@@ -64,7 +63,7 @@ export const baseLintConfig: LintConfig = {
       files: [...CONFIG_FILES],
       ...nodeLint,
       rules: {
-        ...nodeRules,
+        ...nodeLint.rules,
         "func-names": "off",
       },
     },
@@ -87,22 +86,11 @@ export const nodeRuntimeLintConfig: LintConfig = {
 export const browserRuntimeLintConfig: LintConfig = {
   env: browserEnvironment,
   globals: neutralLint.globals,
-  overrides: [
-    {
-      files: [...CODE_FILES],
-      excludeFiles: [...RUNTIME_OVERRIDE_EXCLUDE_FILES],
-      rules: browserRules,
-    },
-  ],
+  extends: [{ rules: browserRules }],
 };
 
 export const reactCoreLintConfig: LintConfig = {
-  jsPlugins: [
-    {
-      name: "react-you-might-not-need-an-effect",
-      specifier: reactYouMightNotNeedAnEffectPluginFile,
-    },
-  ],
+  jsPlugins: [...reactEffectJsPlugins],
   plugins: ["react"],
   extends: [{ rules: reactCoreRules }],
 };

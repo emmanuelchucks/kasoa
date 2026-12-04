@@ -28,6 +28,7 @@ export type {
   CheckReactCompilerOptions,
   CollectReactCompilerSkipsOptions,
   ReactCompilerCheckResult,
+  ReactCompilerCompiledFile,
   ReactCompilerFileSkip,
   ReactCompilerLocation,
   ReactCompilerLogEvent,

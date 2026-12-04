@@ -1,6 +1,8 @@
 import { ruleTester } from "../rule-tester.ts";
 import { noErrorTextMatching } from "./no-error-text-matching.ts";
 
+const interpolated = (expr: string) => `\`\${${expr}}\``;
+
 ruleTester.run("no-error-text-matching", noErrorTextMatching, {
   valid: [
     'try { work(); } catch (error) { if (error instanceof CustomError && error.code === "UNIQUE") return null; throw error; }',
@@ -38,6 +40,22 @@ ruleTester.run("no-error-text-matching", noErrorTextMatching, {
     },
     {
       code: "try { work(); } catch (error) { if (/not.?found/i.test(String(error))) return null; }",
+      errors: [{ messageId: "textMatch" }],
+    },
+    {
+      code: "try { work(); } catch (error) { if (String(error).includes(lastAdmin)) return null; }",
+      errors: [{ messageId: "textMatch" }],
+    },
+    {
+      code: String.raw`try { work(); } catch (error) { if (/\bHTTP (\d{3})\b/.exec(String(error))) return null; }`,
+      errors: [{ messageId: "textMatch" }],
+    },
+    {
+      code: 'try { work(); } catch (error) { if (error.toString().trim() === "boom") return null; }',
+      errors: [{ messageId: "textMatch" }],
+    },
+    {
+      code: `try { work(); } catch (error) { if (${interpolated("error")}.includes("x")) return null; }`,
       errors: [{ messageId: "textMatch" }],
     },
     {

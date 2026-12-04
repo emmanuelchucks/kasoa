@@ -2,7 +2,7 @@ import { globSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, matchesGlob, normalize } from "node:path";
 
 export interface DocBudget {
-  // Globs selecting docs counted toward the budget (default: `["docs/**/*.md"]`).
+  /** Globs selecting docs counted toward the budget (default: `["docs/**\/*.md"]`). */
   readonly files?: readonly string[];
   readonly maxFiles?: number;
   readonly maxLines?: number;
@@ -30,7 +30,7 @@ export interface CheckDocReferencesOptions {
 export interface CheckRepoDocsOptions extends CheckDocReferencesOptions {
   /** Repository root on disk. */
   readonly root: string;
-  // Globs of repo files to index (default: all files under `root`).
+  /** Globs of repo files to index (default: all files under `root`). */
   readonly include?: readonly string[];
   /** Globs excluded from indexing (default: build/cache/git folders). */
   readonly exclude?: readonly string[];
@@ -52,7 +52,8 @@ const DEFAULT_EXCLUDE = [
   "**/.cloudflare/**",
 ];
 
-const TEXT_FILE = /\.(?:md|mdx|ts|tsx|js|jsx|cjs|mjs|mts|cts|sql|json|patch|swift|kt|mm|sh)$/u;
+const TEXT_FILE =
+  /\.(?:md|mdx|ts|tsx|js|jsx|cjs|mjs|mts|cts|sql|json|jsonc|ya?ml|toml|css|html|patch|swift|kt|mm|sh)$/u;
 const FILE_EXTENSION =
   /\.(?:[cm]?[jt]sx?|json|jsonc|md|mdx|sql|sh|toml|ya?ml|png|svg|kt|swift|plist|gradle)$/u;
 const PATH_LIKE = /^[\w()[\]+-][\w.()[\]+-]*(?:\/[\w.()[\]+-]+)*\/?$/u;
@@ -114,8 +115,10 @@ function targetExists(
   return false;
 }
 
+const LINE_SUFFIX = /:\d+(?:-\d+)?$/u;
+
 function stripLineSuffix(token: string): string {
-  return token.replace(/:\d+(?:-\d+)?$/u, "").replace(/\/$/u, "");
+  return token.replace(LINE_SUFFIX, "").replace(/\/$/u, "");
 }
 
 interface PathTokenContext {
@@ -138,9 +141,9 @@ function isRepoPathToken(token: string, context: PathTokenContext): boolean {
       (FILE_EXTENSION.test(cleaned) || token.endsWith("/"))
     );
   }
+  if (!cleaned.includes("/")) return false;
   const [first = ""] = cleaned.split("/");
-  if (!FILE_EXTENSION.test(cleaned)) return cleaned.includes("/") && context.top.has(first);
-  return !cleaned.includes("/") || context.folders.has(first);
+  return FILE_EXTENSION.test(cleaned) ? context.folders.has(first) : context.top.has(first);
 }
 
 function matchesGlobList(file: string, patterns: readonly string[]): boolean {

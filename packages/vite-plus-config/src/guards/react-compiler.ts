@@ -49,6 +49,12 @@ export interface CollectReactCompilerSkipsOptions {
   readonly allowOptOutWithIssueUrl?: boolean;
 }
 
+export interface ReactCompilerCompiledFile {
+  readonly file: string;
+  readonly code: string;
+  readonly ast: unknown;
+}
+
 export interface CheckReactCompilerOptions extends CollectReactCompilerSkipsOptions {
   /** Repository root on disk. */
   readonly root: string;
@@ -72,6 +78,8 @@ export interface CheckReactCompilerOptions extends CollectReactCompilerSkipsOpti
   ) => Record<string, unknown>;
   /** Skip `.ts` files that don't mention a React hook (`use[A-Z]`) for speed (default: false). */
   readonly onlyReactFiles?: boolean;
+  /** Optional hook invoked after each file compiles with its Babel AST so callers can reuse the single compile pass. */
+  readonly onFile?: (compiled: ReactCompilerCompiledFile) => void | Promise<void>;
 }
 
 export interface ReactCompilerFileSkip extends ReactCompilerSkip {
@@ -229,6 +237,7 @@ export async function checkReactCompiler(
               configFile: false,
               envName: "production",
               code: false,
+              ast: options.onFile !== undefined,
               caller: {
                 name: "metro",
                 platform: /\.android\.tsx?$/u.test(file) ? "android" : "ios",
@@ -247,7 +256,12 @@ export async function checkReactCompiler(
             }
           : options.buildBabelOptions(file, logger);
 
-      await babel.transformAsync(code, babelOptions);
+      const result = await babel.transformAsync(code, babelOptions);
+      if (options.onFile !== undefined) {
+        const ast =
+          typeof result === "object" && result !== null && "ast" in result ? result.ast : undefined;
+        await options.onFile({ file, code, ast });
+      }
       return collectReactCompilerSkips(code, events, options).map((skip) => ({
         file,
         line: skip.line,

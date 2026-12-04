@@ -1,6 +1,7 @@
 import type { Context, ESTree, Rule } from "vite-plus/lint/plugins";
 import { defineRule } from "vite-plus/lint/plugins";
 import { catchBindingName, unwrapExpression } from "../catch-binding.ts";
+import { isConsumedOnlyByErrorTextMatch, isSingleErrorTemplateLiteral } from "../error-text.ts";
 import { keyName } from "../key-name.ts";
 
 function containsStringOperand(node: ESTree.Node): boolean {
@@ -73,20 +74,29 @@ export const noStringifiedError: Rule = defineRule({
         const { callee } = node;
         if (callee.type === "Identifier" && callee.name === "String") {
           const [firstArg] = node.arguments;
-          reportIfUnsafe(
-            node,
-            firstArg === undefined ? undefined : catchBindingName(context, firstArg),
-          );
+          if (!isConsumedOnlyByErrorTextMatch(context, node)) {
+            reportIfUnsafe(
+              node,
+              firstArg === undefined ? undefined : catchBindingName(context, firstArg),
+            );
+          }
           return;
         }
         if (
           callee.type === "MemberExpression" &&
-          keyName(callee.property, callee.computed) === "toString"
+          keyName(callee.property, callee.computed) === "toString" &&
+          !isConsumedOnlyByErrorTextMatch(context, node)
         ) {
           reportIfUnsafe(node, catchBindingName(context, callee.object));
         }
       },
       TemplateLiteral(node) {
+        if (
+          isSingleErrorTemplateLiteral(context, node) &&
+          isConsumedOnlyByErrorTextMatch(context, node)
+        ) {
+          return;
+        }
         for (const expression of node.expressions) {
           reportIfUnsafe(expression, catchBindingName(context, expression));
         }

@@ -1,5 +1,5 @@
 import type { Context, ESTree, Rule } from "vite-plus/lint/plugins";
-import { matchesGlob } from "node:path";
+import { matchesGlob, posix } from "node:path";
 import { defineRule } from "vite-plus/lint/plugins";
 import { keyName } from "../key-name.ts";
 
@@ -62,7 +62,14 @@ function isVitestReceiver(context: Context, object: ESTree.Node): boolean {
   return vitestNamespaces.has(object.name);
 }
 
+function isNodeModulesSpecifier(specifier: string): boolean {
+  const segments = posix.normalize(specifier).split("/");
+  const index = segments.lastIndexOf("node_modules");
+  return index !== -1 && index < segments.length - 1;
+}
+
 function isDefaultInternal(specifier: string): boolean {
+  if (isNodeModulesSpecifier(specifier)) return false;
   return (
     specifier === "." ||
     specifier === ".." ||

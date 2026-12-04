@@ -3,8 +3,6 @@ import type { LintRules } from "../types.ts";
 export const playwrightRules: LintRules = {
   // E2E tests hit local preview/dev servers without requiring AbortSignal.timeout.
   "kasoa/fetch-timeout": "off",
-  // React Native configs set this at the top level; Playwright tests run in Node.
-  "kasoa/no-dynamic-import": "off",
   "max-nested-callbacks": [
     "error",
     {

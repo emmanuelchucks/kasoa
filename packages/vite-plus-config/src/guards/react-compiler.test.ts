@@ -64,4 +64,59 @@ describe("react compiler guard", () => {
       await rm(root, { force: true, recursive: true });
     }
   });
+
+  it("requests AST and invokes onFile so callers can reuse the single Babel compile pass", async () => {
+    const tmp = resolve(homedir(), "tmp");
+    await mkdir(tmp, { recursive: true });
+    const root = await mkdtemp(resolve(tmp, "kasoa-babel-hook-"));
+    try {
+      await mkdir(resolve(root, "node_modules/@babel/core"), { recursive: true });
+      await mkdir(resolve(root, "node_modules/babel-preset-expo"), { recursive: true });
+      await mkdir(resolve(root, "src"), { recursive: true });
+      await writeFile(resolve(root, "package.json"), '{"private":true}\n');
+      await writeFile(
+        resolve(root, "node_modules/babel-preset-expo/package.json"),
+        '{"name":"babel-preset-expo","main":"index.cjs"}\n',
+      );
+      await writeFile(
+        resolve(root, "node_modules/babel-preset-expo/index.cjs"),
+        "module.exports = () => ({});\n",
+      );
+      await writeFile(
+        resolve(root, "node_modules/@babel/core/package.json"),
+        '{"name":"@babel/core","main":"index.cjs"}\n',
+      );
+      await writeFile(
+        resolve(root, "node_modules/@babel/core/index.cjs"),
+        [
+          "exports.transformAsync = async (code, options) => ({",
+          "  ast: options.ast ? { type: 'File', filename: options.filename } : null,",
+          "  code: options.code ? code : null,",
+          "  seenAstOption: options.ast,",
+          "});",
+          "",
+        ].join("\n"),
+      );
+      await writeFile(resolve(root, "src/App.tsx"), "export function App() { return null; }\n");
+
+      const seen: { file: string; ast: unknown }[] = [];
+      const result = await checkReactCompiler({
+        root,
+        files: ["src/**/*.tsx"],
+        onFile({ file, ast }) {
+          seen.push({ file, ast });
+        },
+      });
+
+      expect(result).toStrictEqual({ filesChecked: 1, skips: [], ok: true });
+      expect(seen).toStrictEqual([
+        {
+          file: "src/App.tsx",
+          ast: { type: "File", filename: resolve(root, "src/App.tsx") },
+        },
+      ]);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
 });

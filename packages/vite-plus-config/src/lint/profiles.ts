@@ -1,4 +1,4 @@
-import type { LintConfig, LintProfile } from "./types.ts";
+import type { LintConfig, LintProfile, LintRules } from "./types.ts";
 import { playwrightPluginFile, reactYouMightNotNeedAnEffectPluginFile } from "./plugin-file.ts";
 import { browserRules } from "./rules/browser.ts";
 import { cloudflareWorkerRules } from "./rules/cloudflare-worker.ts";
@@ -7,11 +7,12 @@ import { playwrightRules } from "./rules/playwright.ts";
 import { reactCoreRules } from "./rules/react-core.ts";
 import { reactDomRules } from "./rules/react-dom.ts";
 import { reactNativeRules } from "./rules/react-native.ts";
+import { universalRestrictedProperties } from "./rules/universal.ts";
 import { vitestRules } from "./rules/vitest.ts";
 
 export const BASE_LINT_PLUGINS = ["typescript", "unicorn", "oxc", "import", "promise"] as const;
 
-const reactEffectJsPlugins = [
+export const reactEffectJsPlugins: NonNullable<LintProfile["jsPlugins"]> = [
   {
     name: "react-you-might-not-need-an-effect",
     specifier: reactYouMightNotNeedAnEffectPluginFile,
@@ -19,6 +20,22 @@ const reactEffectJsPlugins = [
 ];
 
 const playwrightJsPlugins = [{ name: "playwright", specifier: playwrightPluginFile }];
+
+const runtimeRuleSets = [nodeRules, browserRules, cloudflareWorkerRules, reactNativeRules] as const;
+
+// Reset every runtime-specific rule before applying a runtime profile in an override,
+// mirroring `platformGlobalsOff` so rules never leak across runtime boundaries.
+// React JSX rules stay untouched so `reactCoreConfig` keeps applying to tests.
+const runtimeRulesOff: LintRules = {
+  ...Object.fromEntries(
+    runtimeRuleSets.flatMap((rules) =>
+      Object.keys(rules)
+        .filter((rule) => !rule.startsWith("react/"))
+        .map((rule) => [rule, "off"] as const),
+    ),
+  ),
+  "no-restricted-properties": ["error", ...universalRestrictedProperties],
+};
 
 export const neutralEnvironment: NonNullable<LintConfig["env"]> = {
   browser: false,
@@ -86,14 +103,20 @@ export const nodeLint: LintProfile = {
   env: nodeEnvironment,
   globals: nodeGlobals,
   plugins: [...BASE_LINT_PLUGINS, "node"],
-  rules: nodeRules,
+  rules: {
+    ...runtimeRulesOff,
+    ...nodeRules,
+  },
 };
 
 export const browserLint: LintProfile = {
   env: browserEnvironment,
   globals: platformGlobalsOff,
   plugins: [...BASE_LINT_PLUGINS],
-  rules: browserRules,
+  rules: {
+    ...runtimeRulesOff,
+    ...browserRules,
+  },
 };
 
 export const reactCoreLint: LintProfile = {
@@ -155,7 +178,10 @@ export const reactNativeRuntimeLint: LintProfile = {
   env: reactNativeEnvironment,
   globals: reactNativeGlobals,
   plugins: [...BASE_LINT_PLUGINS, "react"],
-  rules: reactNativeRules,
+  rules: {
+    ...runtimeRulesOff,
+    ...reactNativeRules,
+  },
 };
 
 export const reactWebLint: LintProfile = {
@@ -164,6 +190,7 @@ export const reactWebLint: LintProfile = {
   jsPlugins: [...reactEffectJsPlugins],
   plugins: [...BASE_LINT_PLUGINS, "react", "jsx-a11y"],
   rules: {
+    ...runtimeRulesOff,
     ...browserRules,
     ...reactCoreRules,
     ...reactDomRules,
@@ -176,6 +203,7 @@ export const reactNativeLint: LintProfile = {
   jsPlugins: [...reactEffectJsPlugins],
   plugins: [...BASE_LINT_PLUGINS, "react"],
   rules: {
+    ...runtimeRulesOff,
     ...reactCoreRules,
     ...reactNativeRules,
   },
@@ -185,14 +213,17 @@ export const cloudflareWorkerLint: LintProfile = {
   env: cloudflareWorkerEnvironment,
   globals: cloudflareWorkerGlobals,
   plugins: [...BASE_LINT_PLUGINS],
-  rules: cloudflareWorkerRules,
+  rules: {
+    ...runtimeRulesOff,
+    ...cloudflareWorkerRules,
+  },
 };
 
 export const nodeTestLint: LintProfile = {
   ...nodeLint,
   plugins: [...BASE_LINT_PLUGINS, "node", "vitest"],
   rules: {
-    ...nodeRules,
+    ...nodeLint.rules,
     ...vitestRules,
   },
 };
@@ -205,7 +236,7 @@ export const playwrightTestLint: LintProfile = {
   },
   jsPlugins: [...playwrightJsPlugins],
   rules: {
-    ...nodeRules,
+    ...nodeLint.rules,
     ...playwrightRules,
   },
 };
@@ -227,7 +258,7 @@ export const browserTestLint: LintProfile = {
   ...browserLint,
   plugins: [...BASE_LINT_PLUGINS, "vitest"],
   rules: {
-    ...browserRules,
+    ...browserLint.rules,
     ...vitestRules,
   },
 };
@@ -236,7 +267,7 @@ export const cloudflareWorkerTestLint: LintProfile = {
   ...cloudflareWorkerLint,
   plugins: [...BASE_LINT_PLUGINS, "vitest"],
   rules: {
-    ...cloudflareWorkerRules,
+    ...cloudflareWorkerLint.rules,
     ...vitestRules,
   },
 };

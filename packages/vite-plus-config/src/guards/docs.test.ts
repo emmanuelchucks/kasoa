@@ -42,7 +42,7 @@ describe("docs guard", () => {
         [
           "# Repo",
           "[ok](docs/server.md#outbox-1) [bad-heading](docs/server.md#nope) [missing](docs/gone.md)",
-          "See `src/outbox.ts:12`, `src/missing.ts`, `dist/out.js`, and `scratch/notes.md`.",
+          "See `src/outbox.ts:12`, `src/missing.ts:12`, `react-native.mjs:3608`, `RouterToolbarModule.swift`, `RouterToolbarModule.swift:73-75`, `dist/out.js`, and `scratch/notes.md`.",
           "```ts",
           "// `src/ignored-in-fence.ts`",
           "```",

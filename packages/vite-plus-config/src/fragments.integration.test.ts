@@ -773,4 +773,47 @@ describe("composable configuration fragments", { timeout: 20_000 }, () => {
 
     expect(result).toStrictEqual({ output: "", status: 0 });
   });
+
+  it("isolates runtime rules across overrides without leaking between runtimes", async () => {
+    await mkdir(resolve(fixturePath, "web"), { recursive: true });
+    await writeFixtureFile(
+      "web/client-fetch.ts",
+      'export async function loadData(): Promise<Response> {\n  return fetch("/api/data");\n}\n',
+    );
+    await writeFixtureFile(
+      "worker-fetch.ts",
+      'export async function fetchRemote(): Promise<Response> {\n  return fetch("https://example.com");\n}\n',
+    );
+    await writeFixtureFile(
+      "node-sorted.test.ts",
+      'import { expect, test } from "vite-plus/test";\n\ntest("uses Node toSorted", () => {\n  const items = [2, 1].toSorted((a, b) => a - b);\n  expect(items).toStrictEqual([1, 2]);\n});\n',
+    );
+    await writeFixtureFile(
+      "rn-sorted.ts",
+      "export const sorted = [2, 1].toSorted((a, b) => a - b);\n",
+    );
+
+    await useFragments(
+      ["baseToolingConfig", "cloudflareWorkerRuntimeConfig"],
+      '{ lint: { overrides: [{ files: ["web/**"], ...reactWebLint }] } }',
+      ["reactWebLint"],
+    );
+
+    expect(lint("web/client-fetch.ts")).toStrictEqual({ output: "", status: 0 });
+    const workerFetchResult = lint("worker-fetch.ts");
+    expect(workerFetchResult.status).toBe(1);
+    expect(workerFetchResult.output).toContain("kasoa(fetch-timeout)");
+
+    await useFragments([
+      "baseToolingConfig",
+      "reactCoreConfig",
+      "reactNativeRuntimeConfig",
+      "nodeTestLintConfig",
+    ]);
+
+    expect(lint("node-sorted.test.ts")).toStrictEqual({ output: "", status: 0 });
+    const rnSortedResult = lint("rn-sorted.ts");
+    expect(rnSortedResult.status).toBe(1);
+    expect(rnSortedResult.output).toContain("'toSorted' is restricted from being used.");
+  });
 });

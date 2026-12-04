@@ -12,10 +12,30 @@ ruleTester.run("no-stringified-error", noStringifiedError, {
     "Promise.resolve().catch((error) => { logger.error({ error }); });",
     `const count = 42;\nexport const text = String(count) + ${interpolated("count")};`,
     "Promise.resolve().then((value) => String(value));",
+    // Delegated to kasoa/no-error-text-matching so one line is not reported twice:
+    "try { work(); } catch (error) { if (String(error).includes(lastAdmin)) return null; }",
+    String.raw`try { work(); } catch (error) { if (/\bHTTP (\d{3})\b/.exec(String(error))) return null; }`,
+    "try { work(); } catch (error) { if (/timeout/i.test(String(error).toLowerCase())) return null; }",
+    'try { work(); } catch (error) { if (error.toString().trim() === "boom") return null; }',
+    'try { work(); } catch (error) { switch (String(error)) { case "boom": return null; } }',
+    `try { work(); } catch (error) { if (${interpolated("error")}.includes("x")) return null; }`,
+    'try { work(); } catch (error) { const text = String(error); if (text.includes("x")) return null; }',
   ],
   invalid: [
     {
       code: "try { work(); } catch (error) { logger.error({ error: String(error) }); }",
+      errors: [{ messageId: "stringified", data: { name: "error" } }],
+    },
+    {
+      code: 'try { work(); } catch (error) { const text = String(error); if (text.includes("x")) return; logger.error(text); }',
+      errors: [{ messageId: "stringified", data: { name: "error" } }],
+    },
+    {
+      code: "try { work(); } catch (error) { logger.error(String(error).toLowerCase()); }",
+      errors: [{ messageId: "stringified", data: { name: "error" } }],
+    },
+    {
+      code: 'try { work(); } catch (error) { if (String(error).slice(0, 10).includes("x")) return; }',
       errors: [{ messageId: "stringified", data: { name: "error" } }],
     },
     {
